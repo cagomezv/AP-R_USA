@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TensorFlow, PyTorch y JAX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Mono:wght@400;600&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lámina de clase limpia, fondo blanco, más esquemas que palabras.
+   IDEA: un mapa de metro: tres líneas (una por framework) que pasan por las mismas estaciones.
+   PICTURE: el mapa de metro del entrenamiento; luego esquemas de gradiente, pila y mapa de estilos.
+   COLOUR and TYPE: blanco; TF ámbar, PyTorch rojo, JAX turquesa; Red Hat Display/Text/Mono.
+   LAYOUT: un diagrama por banda, título corto encima, código en pestañas al final. */
+:root{color-scheme:light;--bg:#fff;--soft:#f4f6fb;--ln:#e2e5ef;--ink:#151a3b;--mut:#5b6286;--tf:#e39a00;--tfd:#a86f00;--pt:#e5452b;--jx:#1597a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.05;text-wrap:balance;margin:0 0 .35em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3.2vw,34px)}
+p{margin:0 0 .8em;max-width:64ch}.mut{color:var(--mut)}a{color:var(--jx)}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}.band:nth-of-type(even){background:var(--soft)}
+.dg{overflow-x:auto;margin-top:14px}.dg svg{display:block;width:100%;height:auto;min-width:640px}
+svg text{font-family:"Red Hat Text",system-ui,sans-serif}svg .mo{font-family:"Red Hat Mono",ui-monospace,monospace}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ln);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}:focus-visible{outline:3px solid var(--jx);outline-offset:2px}code{font-family:"Red Hat Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+  <h1>TensorFlow, PyTorch y JAX: tres líneas, las mismas estaciones</h1>
+  <p class="mut">Entrenar una red siempre sigue los mismos 5 pasos. Lo que cambia es cómo se llama cada paso en cada framework.</p>
+  <div class="dg"><svg id="metro" viewBox="0 0 1120 470" role="img" aria-label="Los cinco pasos del entrenamiento en cada framework"></svg></div>
+</div></section>
+
+<style>
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.card{background:#fff;border:1px solid var(--ln);border-top:5px solid var(--c);border-radius:0 0 16px 16px;padding:14px 16px}
+.card h3{font:800 19px/1.1 "Red Hat Display",system-ui,sans-serif;margin:0 0 2px;color:var(--c)}.card .sub{font-size:14px;color:var(--mut);margin:0 0 8px}
+.card svg{width:100%;height:auto;display:block}
+.tf{--c:var(--tf)}.tf h3,.tf b.c{color:var(--tfd)}.pt{--c:var(--pt)}.jx{--c:var(--jx)}
+@media(max-width:900px){.g3{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap">
+  <h2>¿Cómo saca cada uno el gradiente?</h2>
+  <p class="mut">El mismo ejemplo en los tres: f(w) = (3w − 7)² con w = 2. Respuesta: −6.</p>
+  <div class="g3">
+    <div class="card tf"><h3>TensorFlow: una cinta</h3><p class="sub">Graba las operaciones y luego las reproduce al revés.</p>
+      <svg viewBox="0 0 360 250" aria-label="GradientTape">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a86f00"/></marker>
+        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e5452b"/></marker></defs>
+        <text x="180" y="22" text-anchor="middle" font-size="14" fill="#5b6286">adelante: la cinta graba</text>
+        <line x1="30" y1="34" x2="330" y2="34" stroke="#a86f00" stroke-width="2.5" marker-end="url(#a1)"/>
+        <rect x="10" y="48" width="340" height="80" rx="14" fill="#fff5dc" stroke="#e39a00" stroke-width="2"/>
+        <circle cx="26" cy="88" r="7" fill="#e39a00"/><circle cx="334" cy="88" r="7" fill="#e39a00"/>
+        <g class="mo" font-size="15" text-anchor="middle" fill="#151a3b">
+          <rect x="42" y="64" width="62" height="48" rx="8" fill="#fff" stroke="#e2e5ef"/><text x="73" y="93">w=2</text>
+          <rect x="114" y="64" width="62" height="48" rx="8" fill="#fff" stroke="#e2e5ef"/><text x="145" y="86">×3</text><text x="145" y="104" font-size="13" fill="#5b6286">6</text>
+          <rect x="186" y="64" width="62" height="48" rx="8" fill="#fff" stroke="#e2e5ef"/><text x="217" y="86">−7</text><text x="217" y="104" font-size="13" fill="#5b6286">−1</text>
+          <rect x="258" y="64" width="62" height="48" rx="8" fill="#fff" stroke="#e2e5ef"/><text x="289" y="86">( )²</text><text x="289" y="104" font-size="13" fill="#5b6286">1</text>
+        </g>
+        <line x1="330" y1="146" x2="30" y2="146" stroke="#e5452b" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#a2)"/>
+        <text x="180" y="170" text-anchor="middle" font-size="14" fill="#e5452b" class="mo">tape.gradient(loss, w)</text>
+        <rect x="95" y="190" width="170" height="46" rx="23" fill="#151a3b"/><text x="180" y="219" text-anchor="middle" fill="#fff" font-size="17" font-weight="700">dL/dw = −6</text>
+      </svg></div>
+    <div class="card pt"><h3>PyTorch: el tensor recuerda</h3><p class="sub">Cada resultado guarda de dónde vino (<code>grad_fn</code>).</p>
+      <svg viewBox="0 0 440 250" aria-label="Autograd de PyTorch">
+        <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#151a3b"/></marker>
+        <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e5452b"/></marker></defs>
+        <g stroke="#151a3b" stroke-width="2.2" marker-end="url(#a3)"><line x1="58" y1="60" x2="106" y2="60"/><line x1="158" y1="60" x2="206" y2="60"/><line x1="258" y1="60" x2="306" y2="60"/><line x1="358" y1="60" x2="386" y2="60"/></g>
+        <g font-size="15" text-anchor="middle" class="mo">
+          <circle cx="34" cy="60" r="24" fill="#fde5e0" stroke="#e5452b" stroke-width="2"/><text x="34" y="65">w</text>
+          <circle cx="134" cy="60" r="24" fill="#fff" stroke="#e5452b" stroke-width="2"/><text x="134" y="65">×3</text>
+          <circle cx="234" cy="60" r="24" fill="#fff" stroke="#e5452b" stroke-width="2"/><text x="234" y="65">−7</text>
+          <circle cx="334" cy="60" r="24" fill="#fff" stroke="#e5452b" stroke-width="2"/><text x="334" y="65">²</text>
+          <circle cx="412" cy="60" r="24" fill="#e5452b"/><text x="412" y="65" fill="#fff" font-size="13">loss</text>
+        </g>
+        <g font-size="13" text-anchor="middle" class="mo" fill="#5b6286"><text x="134" y="106">MulBackward0</text><text x="234" y="106">SubBackward0</text><text x="334" y="106">PowBackward0</text></g>
+        <g stroke="#e2e5ef" stroke-width="2"><line x1="134" y1="84" x2="134" y2="94"/><line x1="234" y1="84" x2="234" y2="94"/><line x1="334" y1="84" x2="334" y2="94"/></g>
+        <path d="M412 86 Q412 150 336 150 L60 150 Q34 150 34 92" fill="none" stroke="#e5452b" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#a4)"/>
+        <text x="220" y="172" text-anchor="middle" font-size="14" fill="#e5452b" class="mo">loss.backward()</text>
+        <rect x="135" y="190" width="170" height="46" rx="23" fill="#151a3b"/><text x="220" y="219" text-anchor="middle" fill="#fff" font-size="17" font-weight="700">w.grad = −6</text>
+      </svg></div>
+    <div class="card jx"><h3>JAX: transforma la función</h3><p class="sub"><code>grad</code> recibe una función y devuelve otra.</p>
+      <svg viewBox="0 0 360 250" aria-label="Transformaciones de JAX">
+        <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1597a0"/></marker></defs>
+        <g font-size="15" class="mo" text-anchor="middle">
+          <rect x="10" y="8" width="200" height="44" rx="10" fill="#fff" stroke="#151a3b" stroke-width="2"/><text x="110" y="36">f(w) = (3w−7)²</text>
+          <rect x="10" y="102" width="200" height="44" rx="10" fill="#fff" stroke="#151a3b" stroke-width="2"/><text x="110" y="130">f′(w) = 6(3w−7)</text>
+          <rect x="10" y="196" width="200" height="44" rx="10" fill="#fff" stroke="#151a3b" stroke-width="2"/><text x="110" y="224">f″(w) = 18</text>
+          <rect x="62" y="62" width="96" height="30" rx="15" fill="#1597a0"/><text x="110" y="82" fill="#fff" font-size="14">jax.grad</text>
+          <rect x="62" y="156" width="96" height="30" rx="15" fill="#1597a0"/><text x="110" y="176" fill="#fff" font-size="14">jax.grad</text>
+        </g>
+        <g stroke="#1597a0" stroke-width="2.2" marker-end="url(#a5)"><line x1="36" y1="54" x2="36" y2="98"/><line x1="36" y1="148" x2="36" y2="192"/></g>
+        <text x="290" y="30" text-anchor="middle" font-size="14" fill="#5b6286">también:</text>
+        <g font-size="14" class="mo" text-anchor="middle">
+          <rect x="228" y="44" width="124" height="32" rx="16" fill="#e0f3f4"/><text x="290" y="65">jax.jit(f)</text>
+          <rect x="228" y="84" width="124" height="32" rx="16" fill="#e0f3f4"/><text x="290" y="105">jax.vmap(f)</text>
+        </g>
+        <text x="290" y="140" text-anchor="middle" font-size="13" fill="#5b6286">compilar · vectorizar</text>
+        <rect x="228" y="196" width="124" height="44" rx="22" fill="#151a3b"/><text x="290" y="224" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">f′(2) = −6</text>
+      </svg></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>¿Qué hay debajo de cada uno?</h2>
+  <p class="mut">TensorFlow y JAX comparten compilador (XLA). Keras 3 se monta encima de los tres.</p>
+  <div class="dg"><svg id="stack" viewBox="0 0 1000 400" role="img" aria-label="Pila de software de cada framework"></svg></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>¿Automático o a mano? ¿Objetos o funciones?</h2>
+  <p class="mut">Posición aproximada, para orientar a los estudiantes.</p>
+  <div class="dg"><svg id="mapa" viewBox="0 0 760 420" role="img" aria-label="Mapa de estilos de programación" style="max-width:860px"></svg></div>
+</div></section>
+
+<style>
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-top:14px}
+.tabs button{flex:none}.tabs button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.key{font-size:16px;background:#fff;border:1px solid var(--ln);border-radius:12px;padding:10px 16px;margin:12px 0}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.col{background:#fff;border:1px solid var(--ln);border-top:5px solid var(--c);border-radius:0 0 14px 14px;display:flex;flex-direction:column}
+.col header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px 0 16px}
+.col header b{font:800 18px "Red Hat Display",system-ui,sans-serif;color:var(--c)}.col.tf header b{color:var(--tfd)}.col header button{min-height:36px;font-size:14px;padding:0 12px}
+.col pre{margin:0;padding:12px 16px;font-size:14px;line-height:1.6;flex:1;overflow-x:auto}
+.col .note{border-top:1px solid var(--ln);padding:8px 16px 12px;font-size:14px;color:var(--mut)}
+.k{color:#7b3fe4}.s{color:#2f8a3a}.c{color:#8a90ad;font-style:italic}.n{color:#c25e00}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap">
+  <h2>El mismo código en los tres</h2>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="key" id="key"></div>
+  <div class="cols" id="cols"></div>
+</div></section>
+
+<style>
+.use .card svg{width:56px;height:56px;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{background:var(--soft);border-radius:999px;padding:4px 12px;font-size:14px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.steps div{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:14px}
+.steps b{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;margin-bottom:6px}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap">
+  <h2>¿Cuál usar y cuándo?</h2>
+  <div class="g3 use">
+    <div class="card tf"><svg viewBox="0 0 56 56"><rect x="16" y="4" width="24" height="44" rx="5" fill="none" stroke="#e39a00" stroke-width="3"/><circle cx="28" cy="41" r="2.5" fill="#e39a00"/><path d="M22 18l6-6 6 6M28 12v18" stroke="#e39a00" stroke-width="3" fill="none"/></svg><h3>TensorFlow + Keras</h3><div class="chips"><span>Primer curso</span><span>Producción</span><span>Móviles (LiteRT)</span><span>Navegador (TF.js)</span></div></div>
+    <div class="card pt"><svg viewBox="0 0 56 56"><path d="M22 6h12M24 6v16L12 46a4 4 0 0 0 4 5h24a4 4 0 0 0 4-5L32 22V6" fill="none" stroke="#e5452b" stroke-width="3"/><path d="M17 38h22" stroke="#e5452b" stroke-width="3"/></svg><h3>PyTorch</h3><div class="chips"><span>Investigación</span><span>Hugging Face</span><span>Depurar fácil</span><span>Código de artículos</span></div></div>
+    <div class="card jx"><svg viewBox="0 0 56 56"><g fill="none" stroke="#1597a0" stroke-width="3"><ellipse cx="28" cy="28" rx="24" ry="9"/><ellipse cx="28" cy="28" rx="24" ry="9" transform="rotate(60 28 28)"/><ellipse cx="28" cy="28" rx="24" ry="9" transform="rotate(120 28 28)"/></g><circle cx="28" cy="28" r="4" fill="#1597a0"/></svg><h3>JAX</h3><div class="chips"><span>Física y ciencia</span><span>Derivadas de orden alto</span><span>TPU</span><span>Gran escala</span></div></div>
+  </div>
+  <h2 style="margin-top:40px">Actividad para los estudiantes</h2>
+  <div class="steps">
+    <div><b>1</b><br>Mismo MLP 784 → 128 → 10 sobre MNIST en los tres.</div>
+    <div><b>2</b><br>Medir tiempo por época con y sin <code>jit</code> / <code>compile</code>.</div>
+    <div><b>3</b><br>Derivar (3w − 7)² en w = 2 en los tres. ¿Da −6?</div>
+    <div><b>4</b><br>¿Cuál fue más fácil de depurar? Media página.</div>
+  </div>
+  <p class="mut" style="margin-top:22px;font-size:14px">Versiones de referencia (diciembre de 2026): PyTorch 2.15, Keras 3.15, Flax 0.12 con API NNX · <a href="https://keras.io/">keras.io</a> · <a href="https://pytorch.org/docs/stable/">pytorch.org/docs</a> · <a href="https://docs.jax.dev/">docs.jax.dev</a> · <a href="https://flax.readthedocs.io/">flax.readthedocs.io</a></p>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const C={tf:'#e39a00',tfd:'#a86f00',pt:'#e5452b',jx:'#1597a0',ink:'#151a3b',mut:'#5b6286',ln:'#e2e5ef'};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// ----- metro -----
+{const ST=['Datos','Modelo','Pérdida','Gradiente','Actualizar'],xs=ST.map((_,i)=>250+i*185),
+L=[['tf','TensorFlow',['tf.data','keras.Sequential','keras.losses','tf.GradientTape','opt.apply_gradients']],
+['pt','PyTorch',['DataLoader','nn.Module','nn.CrossEntropyLoss','loss.backward()','opt.step()']],
+['jx','JAX',['arrays NumPy','nnx.Module','optax (pérdida)','jax.grad','optimizer.update']]],ys=[160,265,370];
+let s='';ST.forEach((n,i)=>{s+=`<circle cx="${xs[i]}" cy="40" r="17" fill="${C.ink}"/><text x="${xs[i]}" y="46" text-anchor="middle" fill="#fff" font-weight="700" font-size="16">${i+1}</text><text x="${xs[i]}" y="84" text-anchor="middle" font-size="18" font-weight="700" fill="${C.ink}">${n}</text><line x1="${xs[i]}" y1="96" x2="${xs[i]}" y2="430" stroke="${C.ln}" stroke-width="2" stroke-dasharray="3 6"/>`});
+L.forEach(([k,n,f],j)=>{const y=ys[j],c=C[k];s+=`<text x="20" y="${y+7}" font-size="21" font-weight="800" font-family="Red Hat Display" fill="${k==='tf'?C.tfd:c}">${n}</text><line x1="200" y1="${y}" x2="1080" y2="${y}" stroke="${c}" stroke-width="10" stroke-linecap="round"/>`;
+f.forEach((t,i)=>{const w=t.length*8.4+22;s+=`<circle cx="${xs[i]}" cy="${y}" r="13" fill="#fff" stroke="${c}" stroke-width="5"/><rect x="${xs[i]-w/2}" y="${y+22}" width="${w}" height="30" rx="15" fill="#fff" stroke="${c}" stroke-width="1.5"/><text x="${xs[i]}" y="${y+42}" text-anchor="middle" class="mo" font-size="14" fill="${C.ink}">${esc(t)}</text>`})});
+s+=`<path d="M${xs[1]} 124 v-10 H${xs[4]} v10" fill="none" stroke="${C.tfd}" stroke-width="2"/><rect x="${(xs[1]+xs[4])/2-130}" y="101" width="260" height="26" rx="13" fill="#fff5dc"/><text x="${(xs[1]+xs[4])/2}" y="119" text-anchor="middle" font-size="15" fill="${C.tfd}" font-weight="700">o todo junto: model.fit()</text>`;
+s+=`<text x="1080" y="462" text-anchor="end" font-size="15" fill="${C.mut}">↻ se repite para cada lote y cada época</text>`;
+$('#metro').innerHTML=s}
+// ----- pila -----
+{const X={tf:[160,270],jx:[445,270],pt:[730,270]},R=[['Keras 3',20,46],['Ecosistema',82,50],['Redes',142,46],['Núcleo',198,50],['Compilador',258,46],['Hardware',314,46]];
+const box=(x,w,y,h,fill,txt,tc,b)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${fill}"/><text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" font-size="${b?19:16}" font-weight="${b?800:600}" fill="${tc}"${b?' font-family="Red Hat Display"':''}>${txt}</text>`;
+let s=R.map(([n,y,h])=>`<text x="140" y="${y+h/2+6}" text-anchor="end" font-size="15" fill="${C.mut}" font-weight="700">${n}</text>`).join('');
+const r=i=>R[i].slice(1);
+s+=box(160,840,...r(0),'#151a3b','Keras 3: el mismo código sobre los tres motores','#fff',1);
+const tint={tf:'#fff5dc',pt:'#fde5e0',jx:'#e0f3f4'},eco={tf:'TF Serving · LiteRT · TF.js',jx:'Optax · Orbax',pt:'Hugging Face · Lightning'},red={tf:'Keras',jx:'Flax NNX',pt:'torch.nn'},core={tf:'TensorFlow',jx:'JAX',pt:'PyTorch'};
+for(const k of['tf','jx','pt']){const[x,w]=X[k];s+=box(x,w,...r(1),tint[k],eco[k],C.ink)+box(x,w,...r(2),tint[k],red[k],C.ink)+box(x,w,...r(3),C[k],core[k],'#fff',1)}
+s+=box(160,555,...r(4),'#dfe3f1','XLA (compartido)',C.ink)+box(730,270,...r(4),'#dfe3f1','TorchInductor + Triton',C.ink)+box(160,840,...r(5),'#eceef5','CPU · GPU · TPU',C.ink);
+$('#stack').innerHTML=s}
+// ----- mapa -----
+{let s=`<defs><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.mut}"/></marker></defs>
+<rect x="90" y="20" width="640" height="340" rx="14" fill="#f8f9fc"/>
+<line x1="90" y1="360" x2="730" y2="360" stroke="${C.mut}" stroke-width="2" marker-end="url(#am)"/><line x1="90" y1="360" x2="90" y2="20" stroke="${C.mut}" stroke-width="2" marker-end="url(#am)"/>
+<text x="100" y="390" font-size="15" fill="${C.mut}">más automático</text><text x="730" y="390" text-anchor="end" font-size="15" fill="${C.mut}">más control (escribes el bucle)</text>
+<text x="70" y="40" text-anchor="end" font-size="15" fill="${C.mut}">objetos</text><text x="70" y="352" text-anchor="end" font-size="15" fill="${C.mut}">funciones</text><text x="70" y="370" text-anchor="end" font-size="13" fill="${C.mut}">puras</text>`;
+[['Keras · fit()','tf',150,80],['PyTorch Lightning','pt',260,120],['PyTorch','pt',470,95],['TF + GradientTape','tf',380,170],['Flax NNX','jx',520,215],['JAX puro','jx',600,310]].forEach(([n,k,x,y])=>{s+=`<circle cx="${x}" cy="${y}" r="13" fill="${C[k]}"/><text x="${x+20}" y="${y+6}" font-size="17" font-weight="700" fill="${k==='tf'?C.tfd:C.ink}">${n}</text>`});
+$('#mapa').innerHTML=s}
+// ----- pestañas de código -----
+const T=[
+{id:'tensores',n:'Tensores',k:'Los tres se parecen a NumPy. La gran diferencia: <b>en JAX los arreglos son inmutables</b>; para "modificar" uno se crea uno nuevo.',
+tf:`import tensorflow as tf
+
+x = tf.constant([[1., 2.], [3., 4.]])
+y = tf.matmul(x, x) + 1
+
+# Lo que se entrena va en una Variable
+w = tf.Variable(tf.zeros(2))
+w.assign_add([1., 1.])   # se modifica en su lugar
+
+print(y.numpy())`,
+pt:`import torch
+
+x = torch.tensor([[1., 2.], [3., 4.]])
+y = x @ x + 1
+
+# Cualquier tensor puede pedir gradiente
+w = torch.zeros(2, requires_grad=True)
+with torch.no_grad():
+    w += 1               # se modifica en su lugar
+
+print(y.numpy())`,
+jx:`import jax.numpy as jnp
+
+x = jnp.array([[1., 2.], [3., 4.]])
+y = x @ x + 1
+
+w = jnp.zeros(2)
+# w[0] = 1.  -> error: es inmutable
+w = w.at[0].set(1.)      # devuelve un arreglo nuevo
+
+print(y)`,
+ntf:'Constantes y Variables son tipos distintos.',npt:'Un solo tipo: torch.Tensor.',njx:'Arreglos inmutables, como valores matemáticos.'},
+{id:'aleatoriedad',n:'Aleatoriedad',k:'TensorFlow y PyTorch usan una semilla global. <b>JAX pide pasar la llave aleatoria a mano</b>: más trabajo, pero resultados reproducibles aun en paralelo.',
+tf:`import tensorflow as tf
+
+tf.random.set_seed(0)        # estado global
+a = tf.random.normal((3,))
+b = tf.random.normal((3,))   # distinto de a`,
+pt:`import torch
+
+torch.manual_seed(0)         # estado global
+a = torch.randn(3)
+b = torch.randn(3)           # distinto de a`,
+jx:`import jax
+
+key = jax.random.key(0)      # llave explícita
+key, k1, k2 = jax.random.split(key, 3)
+a = jax.random.normal(k1, (3,))
+b = jax.random.normal(k2, (3,))
+# misma llave -> mismo número, siempre`,
+ntf:'Cómodo, pero el estado está escondido.',npt:'Igual que TF.',njx:'Sin estado global: hay que dividir la llave.'},
+{id:'gradientes',n:'Gradientes',k:'La misma derivada, f(w) = (3w − 7)², en w = 2 da −6. TF <b>graba</b> en una cinta, PyTorch <b>graba en los tensores</b> y JAX <b>transforma la función</b>.',
+tf:`import tensorflow as tf
+
+w = tf.Variable(2.0)
+with tf.GradientTape() as tape:   # graba
+    loss = (3.0 * w - 7.0) ** 2
+
+dw = tape.gradient(loss, w)
+print(dw.numpy())                  # -6.0`,
+pt:`import torch
+
+w = torch.tensor(2.0, requires_grad=True)
+loss = (3.0 * w - 7.0) ** 2         # graba
+
+loss.backward()                     # retropropaga
+print(w.grad)                       # tensor(-6.)
+# ojo: .grad se acumula; hay que ponerlo en cero`,
+jx:`import jax
+
+def f(w):
+    return (3.0 * w - 7.0) ** 2
+
+df = jax.grad(f)            # ¡una función nueva!
+print(df(2.0))              # -6.0
+print(jax.grad(df)(2.0))    # 18.0 (segunda derivada)`,
+ntf:'GradientTape registra lo que pasa dentro del with.',npt:'Autograd: el grafo se construye al ejecutar.',njx:'grad es una transformación que se puede componer.'},
+{id:'modelo',n:'Modelo',k:'El mismo MLP 784 → 128 → 10. PyTorch y Flax NNX se escriben casi igual: <b>una clase con capas</b>. Keras permite apilarlas sin escribir la clase.',
+tf:`import keras
+from keras import layers
+
+model = keras.Sequential([
+    keras.Input(shape=(784,)),
+    layers.Dense(128, activation="relu"),
+    layers.Dense(10),
+])
+model.summary()`,
+pt:`import torch
+import torch.nn as nn
+
+class MLP(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc1 = nn.Linear(784, 128)
+        self.fc2 = nn.Linear(128, 10)
+
+    def forward(self, x):
+        return self.fc2(torch.relu(self.fc1(x)))
+
+model = MLP()`,
+jx:`from flax import nnx
+
+class MLP(nnx.Module):
+    def __init__(self, rngs: nnx.Rngs):
+        self.fc1 = nnx.Linear(784, 128, rngs=rngs)
+        self.fc2 = nnx.Linear(128, 10, rngs=rngs)
+
+    def __call__(self, x):
+        return self.fc2(nnx.relu(self.fc1(x)))
+
+model = MLP(nnx.Rngs(0))     # la semilla es explícita`,
+ntf:'Sequential o API funcional; también se puede heredar de keras.Model.',npt:'Se hereda de nn.Module y se define forward.',njx:'JAX no trae capas: se usa Flax (API NNX).'},
+{id:'entrenamiento',n:'Entrenamiento',k:'El mismo paso en los tres: <b>predecir → pérdida → gradiente → actualizar</b>. En Keras, todo esto también cabe en <code>model.fit(x, y, epochs=5)</code>.',
+tf:`opt = keras.optimizers.Adam(1e-3)
+loss_fn = keras.losses.SparseCategoricalCrossentropy(
+    from_logits=True)
+
+@tf.function
+def train_step(x, y):
+    with tf.GradientTape() as tape:
+        loss = loss_fn(y, model(x, training=True))
+    grads = tape.gradient(loss, model.trainable_variables)
+    opt.apply_gradients(zip(grads, model.trainable_variables))
+    return loss
+
+# o simplemente:
+# model.compile(optimizer="adam", loss=loss_fn)
+# model.fit(x_train, y_train, batch_size=64, epochs=5)`,
+pt:`opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+loss_fn = nn.CrossEntropyLoss()
+
+def train_step(x, y):
+    opt.zero_grad()              # limpiar gradientes
+    loss = loss_fn(model(x), y)
+    loss.backward()              # gradientes
+    opt.step()                   # actualizar
+    return loss.item()
+
+for epoch in range(5):
+    for x, y in train_loader:
+        train_step(x, y)`,
+jx:`import optax
+
+optimizer = nnx.Optimizer(model, optax.adam(1e-3),
+                          wrt=nnx.Param)
+
+@nnx.jit
+def train_step(model, optimizer, x, y):
+    def loss_fn(model):
+        logits = model(x)
+        return optax.softmax_cross_entropy_with_integer_labels(
+            logits, y).mean()
+    loss, grads = nnx.value_and_grad(loss_fn)(model)
+    optimizer.update(model, grads)
+    return loss`,
+ntf:'fit() para empezar; el bucle propio para entender.',npt:'El bucle siempre se escribe a mano (o con Lightning).',njx:'Optax pone los optimizadores; la pérdida es una función.'},
+{id:'compilacion',n:'Compilación',k:'Los tres pueden convertir código Python en un grafo optimizado. En JAX además está <b>vmap</b>: vectoriza una función escrita para un solo ejemplo.',
+tf:`@tf.function(jit_compile=True)   # grafo + XLA
+def f(x):
+    return tf.reduce_sum(tf.sin(x) ** 2)
+
+f(tf.ones(1000))   # la 1.ª llamada traza y compila`,
+pt:`def f(x):
+    return (torch.sin(x) ** 2).sum()
+
+f_rapida = torch.compile(f)        # desde PyTorch 2
+model = torch.compile(model)       # también modelos
+
+f_rapida(torch.ones(1000))`,
+jx:`import jax, jax.numpy as jnp
+
+f = jax.jit(lambda x: jnp.sum(jnp.sin(x) ** 2))
+f(jnp.ones(1000))
+
+# gradiente por ejemplo, para un lote entero:
+def loss(w, x, y):
+    return (w @ x - y) ** 2
+g = jax.vmap(jax.grad(loss), in_axes=(None, 0, 0))`,
+ntf:'tf.function crea el grafo; XLA lo optimiza.',npt:'Por defecto es "eager"; compile es opcional.',njx:'jit con XLA; vmap y grad se combinan libremente.'},
+{id:'gpu',n:'GPU',k:'TensorFlow y JAX usan la GPU solos si la encuentran. <b>PyTorch pide mover modelo y datos explícitamente</b> con <code>.to(device)</code>.',
+tf:`import tensorflow as tf
+
+print(tf.config.list_physical_devices("GPU"))
+
+# automático; para forzar un dispositivo:
+with tf.device("/GPU:0"):
+    y = tf.matmul(x, x)`,
+pt:`import torch
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+
+model = model.to(device)
+x, y = x.to(device), y.to(device)
+# modelo y datos deben estar en el mismo lugar`,
+jx:`import jax
+
+print(jax.devices())     # GPU, TPU o CPU
+
+# automático; para colocar a mano:
+x = jax.device_put(x, jax.devices()[0])`,
+ntf:'Usa la GPU disponible sin pedirlo.',npt:'Error típico: modelo en GPU y datos en CPU.',njx:'Igual de automático; brilla en TPU.'},
+{id:'guardar',n:'Guardar',k:'Guardar pesos es fácil en los tres. Para <b>llevar a producción</b> cada uno tiene su ruta: SavedModel, torch.export u Orbax.',
+tf:`model.save("modelo.keras")          # modelo completo
+model = keras.models.load_model("modelo.keras")
+
+model.export("ruta_savedmodel")     # TF Serving,
+                                    # LiteRT, TF.js`,
+pt:`torch.save(model.state_dict(), "modelo.pt")
+model.load_state_dict(torch.load("modelo.pt"))
+
+# para desplegar (TorchScript está obsoleto):
+prog = torch.export.export(model, (x_ejemplo,))`,
+jx:`import orbax.checkpoint as ocp
+from flax import nnx
+
+_, state = nnx.split(model)        # separa los pesos
+ckpt = ocp.StandardCheckpointer()
+ckpt.save("/ruta/absoluta/estado", state)`,
+ntf:'Formato .keras para pesos; SavedModel para servir.',npt:'Se guarda el state_dict, no el objeto.',njx:'Orbax para checkpoints; el estado es un árbol de arreglos.'}
+];
+const hl=s=>esc(s).replace(/(#.*$)|("[^"\n]*"|'[^'\n]*')|\b(import|from|def|class|return|with|as|for|in|if|else|lambda|None|True|False|self|super)\b|\b(\d+\.?\d*(?:e-?\d+)?)\b/gm,(m,c,st,k,n)=>c?`<span class="c">${c}</span>`:st?`<span class="s">${st}</span>`:k?`<span class="k">${k}</span>`:`<span class="n">${n}</span>`);
+const F=[['tf','TensorFlow'],['pt','PyTorch'],['jx','JAX']];let cur=0;
+$('#tabs').innerHTML=T.map((t,i)=>`<button role="tab" id="tab-${t.id}" aria-selected="false" data-i="${i}">${t.n}</button>`).join('');
+function show(i){const t=T[i];cur=i;document.querySelectorAll('#tabs button').forEach((b,j)=>b.setAttribute('aria-selected',j===i));$('#key').innerHTML=t.k;
+$('#cols').innerHTML=F.map(([f,n])=>`<div class="col ${f}"><header><b>${n}</b><button data-f="${f}">Copiar</button></header><pre><code>${hl(t[f])}</code></pre><div class="note">${t['n'+f]}</div></div>`).join('')}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(+b.dataset.i);try{history.replaceState(null,'','#'+T[+b.dataset.i].id)}catch(_){}});
+$('#tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const i=(cur+(e.key==='ArrowRight'?1:T.length-1))%T.length;show(i);$('#tab-'+T[i].id).focus()});
+$('#cols').addEventListener('click',async e=>{const b=e.target.closest('button[data-f]');if(!b)return;try{await navigator.clipboard.writeText(T[cur][b.dataset.f]);b.textContent='Copiado'}catch(_){b.textContent='No se pudo copiar'}setTimeout(()=>b.textContent='Copiar',1500)});
+const h=location.hash.slice(1),hi=T.findIndex(t=>t.id===h);show(hi<0?0:hi);
+addEventListener('hashchange',()=>{const j=T.findIndex(t=>t.id===location.hash.slice(1));if(j>=0)show(j)});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RNN paso a paso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: claro y didáctico, como una buena lámina de clase que además se mueve.
+   IDEA: un mapa del tiempo de la memoria: cada paso es una celda coloreada por su valor.
+   PICTURE: la RNN desplegada en el tiempo, que se llena paso a paso.
+   COLOUR and TYPE: fondo navy, escala azul-turquesa-amarillo-rojo para valores; Red Hat Display + Text.
+   LAYOUT: figura grande con controles al lado; luego gradiente, LSTM y entrenamiento en bandas. */
+:root{color-scheme:dark;--bg:#0b1433;--pn:#121d47;--pn2:#1b275a;--ln:rgba(233,236,248,.14);--ink:#eef0fa;--mut:#aab3dc;--acc:#f7e463;--teal:#4fc1c6;--red:#e8452c;--blue:#6b7ef5}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,36px)}
+p{margin:0 0 .8em;max-width:68ch}.mut{color:var(--mut)}sub{font-size:.72em}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.band+.band{border-top:1px solid var(--ln)}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:18px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ln);background:var(--pn2);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}button.pri{background:var(--acc);color:#0b1433;border-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=text],select{font:inherit;font-size:16px;min-height:44px;width:100%;padding:0 12px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--ink)}
+.sl{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;align-items:center;gap:10px}
+.sl output{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px}.q{border-left:3px solid var(--acc);padding:6px 0 6px 14px;color:var(--mut)}
+.q b{color:var(--ink)}.tk{fill:var(--mut);font-size:13px}.v{font-size:13px;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.demo{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;margin-top:22px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-bottom:8px}
+.scale{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.scale i{display:block;width:140px;height:10px;border-radius:5px;background:linear-gradient(90deg,#3b4fd8,#4fc1c6,#f7e463,#e8452c)}
+#eq{font-variant-numeric:tabular-nums;font-size:16px;line-height:1.8;background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:14px;overflow-x:auto}
+#eq b{color:var(--acc)}.ctl{display:grid;gap:14px;align-content:start}
+@media(max-width:860px){.demo{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig.u{min-height:290px}}
+</style>
+<section class="band"><div class="wrap">
+  <h1>Redes neuronales recurrentes, paso a paso</h1>
+  <p class="mut">Una RNN lee una secuencia elemento por elemento y en cada paso guarda un resumen de lo leído: el estado oculto h<sub>t</sub>. Mueve los pesos y avanza en el tiempo para ver cómo se forma (y se pierde) esa memoria.</p>
+  <div class="demo">
+    <div class="pn">
+      <div class="leg"><span>Abajo: entradas x<sub>t</sub></span><span>Centro: estado oculto h<sub>t</sub></span><span>Arriba: salidas y<sub>t</sub></span><span>→ horizontal: h<sub>t−1</sub> pasa a h<sub>t</sub> con peso w<sub>h</sub></span></div>
+      <div class="fig u"><svg id="unr" role="img" aria-label="RNN desplegada en el tiempo"></svg></div>
+      <div class="scale"><span>−1</span><i></i><span>+1</span><span>color = valor de cada nodo</span></div>
+      <div id="eq"></div>
+    </div>
+    <div class="pn ctl">
+      <div class="row"><button id="prev">◀ Anterior</button><button id="next" class="pri">Siguiente ▶</button><button id="play">Reproducir</button><button id="reset">Reiniciar</button></div>
+      <div><label for="seq"><b>Secuencia de entrada</b> <span class="mut">(2 a 12 números entre −2 y 2)</span></label><input type="text" id="seq" value="1, 0, 0, 0, 0, 0, 0, 0"></div>
+      <div class="row" id="presets"><button data-p="1,0,0,0,0,0,0,0">Pulso</button><button data-p="1,1,1,1,1,1,1,1">Constante</button><button data-p="1,-1,1,-1,1,-1,1,-1">Alterna</button><button data-p="0,.25,.5,.75,1,.75,.5,.25">Rampa</button></div>
+      <div class="sl"><label for="wx">w<sub>x</sub> entrada</label><input type="range" id="wx" min="-2" max="2" step=".05" value="1"><output id="wxo"></output></div>
+      <div class="sl"><label for="wh">w<sub>h</sub> memoria</label><input type="range" id="wh" min="-2" max="2" step=".05" value=".8"><output id="who"></output></div>
+      <div class="sl"><label for="b">b sesgo</label><input type="range" id="b" min="-1" max="1" step=".05" value="0"><output id="bo"></output></div>
+      <div class="sl"><label for="wy">w<sub>y</sub> salida</label><input type="range" id="wy" min="-2" max="2" step=".05" value="1"><output id="wyo"></output></div>
+      <p class="q"><b>Para la clase:</b> con el pulso, ¿qué pasa con h<sub>t</sub> si w<sub>h</sub> = 0? ¿Y con 0.95? ¿Y con un valor negativo?</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px;align-items:start}
+.fig.g{min-height:300px}#gsum{font-size:17px;margin-top:10px}#gsum b{color:var(--acc)}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--acc)}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Por qué olvida: el gradiente que se desvanece</h2>
+    <p>Para aprender, el error del último paso tiene que viajar hacia atrás por todos los pasos anteriores (retropropagación en el tiempo). En cada salto se multiplica por w<sub>h</sub>·(1 − h<sub>t</sub>²).</p>
+    <p>Si ese factor es menor que 1, la señal se encoge exponencialmente; si es mayor, crece sin control. Se usa la secuencia de arriba seguida de ceros y los mismos pesos.</p>
+    <div class="sl"><label for="gl">Longitud L</label><input type="range" id="gl" min="5" max="40" step="1" value="20"><output id="glo"></output></div>
+    <label class="chk"><input type="checkbox" id="glin"> Ignorar la saturación de tanh (caso lineal: w<sub>h</sub><sup>L−t</sup>)</label>
+    <p class="q"><b>Para la clase:</b> activa el caso lineal y pon w<sub>h</sub> en 1.2 y luego en 0.8. ¿Cuántos pasos «aguanta» cada uno?</p>
+  </div>
+  <div class="pn">
+    <div class="leg"><span>Barras: |∂h<sub>L</sub>/∂h<sub>t</sub>| en escala logarítmica</span><span style="color:var(--blue)">■ menor que 1 (se desvanece)</span><span style="color:var(--red)">■ mayor que 1 (explota)</span></div>
+    <div class="fig g"><svg id="grad" role="img" aria-label="Magnitud del gradiente por paso"></svg></div>
+    <div id="gsum"></div>
+  </div>
+</div></section>
+
+<style>
+.mt{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.6em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.bar{position:relative;height:16px;background:var(--bg);border-radius:8px;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;border-radius:8px}.bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--mut)}
+.mt output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.fig.m{min-height:240px}
+@media(max-width:600px){.mt{grid-template-columns:minmax(0,1fr) 3.6em}.mt .bar{grid-column:1/-1;order:3}}
+</style>
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>La solución de la LSTM: una cinta que se suma</h2>
+    <p>La LSTM agrega un estado de celda c<sub>t</sub> que se actualiza <b>sumando</b>, no multiplicando por una matriz y pasando por tanh. Tres compuertas (valores entre 0 y 1) deciden qué se conserva, qué se escribe y qué se muestra:</p>
+    <p class="mut">c<sub>t</sub> = f·c<sub>t−1</sub> + i·g &nbsp;&nbsp; h<sub>t</sub> = o·tanh(c<sub>t</sub>)</p>
+    <div class="sl"><label for="lc">c<sub>t−1</sub> anterior</label><input type="range" id="lc" min="-2" max="2" step=".05" value="1"><output id="lco"></output></div>
+    <div class="sl"><label for="lf">f olvido</label><input type="range" id="lf" min="0" max="1" step=".01" value=".9"><output id="lfo"></output></div>
+    <div class="sl"><label for="li">i entrada</label><input type="range" id="li" min="0" max="1" step=".01" value=".2"><output id="lio"></output></div>
+    <div class="sl"><label for="lg">g candidato</label><input type="range" id="lg" min="-1" max="1" step=".01" value=".5"><output id="lgo"></output></div>
+    <div class="sl"><label for="lo">o salida</label><input type="range" id="lo" min="0" max="1" step=".01" value=".8"><output id="loo"></output></div>
+  </div>
+  <div class="pn">
+    <div id="meters"></div>
+    <h3 style="margin:18px 0 4px;font-family:'Red Hat Display';font-size:20px">¿Cuánto dura un recuerdo?</h3>
+    <div class="leg"><span style="color:var(--acc)">— LSTM: c<sub>k</sub> = f<sup>k</sup> (con i = 0)</span><span style="color:var(--teal)">— RNN simple: h<sub>k</sub> = tanh(w<sub>h</sub>·h<sub>k−1</sub>)</span><span>ambos parten de 1</span></div>
+    <div class="fig m"><svg id="mem" role="img" aria-label="Decaimiento de la memoria"></svg></div>
+    <p class="q"><b>Para la clase:</b> con f = 1 e i = 0, ¿qué le pasa a c<sub>t</sub> después de 30 pasos? ¿Puede la RNN simple hacer lo mismo sin saturarse?</p>
+  </div>
+</div></section>
+
+<style>
+.tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;align-items:start}
+.stats{display:flex;gap:24px;flex-wrap:wrap;margin:12px 0}.stats div{font-size:14px;color:var(--mut)}
+.stats b{display:block;font:800 28px/1.1 "Red Hat Display";color:var(--ink);font-variant-numeric:tabular-nums}
+.fig.p{min-height:260px}.fig.l{min-height:170px}
+@media(max-width:860px){.tr{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="wrap tr">
+  <div>
+    <h2>Entrénala en vivo</h2>
+    <p>Una RNN simple de verdad (tanh, retropropagación en el tiempo, Adam, recorte de gradiente) entrenando aquí mismo, en el navegador, sobre secuencias de 30 pasos.</p>
+    <label for="task"><b>Tarea</b></label>
+    <select id="task"><option value="seno">Predecir el siguiente valor de una onda seno</option><option value="eco">Eco: repetir la entrada de hace k pasos</option></select>
+    <div class="sl" style="margin-top:12px"><label for="kk">Retardo k (eco)</label><input type="range" id="kk" min="1" max="12" step="1" value="2"><output id="kko"></output></div>
+    <div class="sl"><label for="hu">Unidades ocultas</label><input type="range" id="hu" min="2" max="24" step="1" value="12"><output id="huo"></output></div>
+    <div class="row" style="margin-top:12px"><button id="tgo" class="pri">Entrenar</button><button id="trs">Reiniciar pesos</button></div>
+    <div class="stats"><div><b id="sit">0</b>iteraciones</div><div><b id="sls">—</b>pérdida (MSE)</div></div>
+    <p class="q"><b>Para la clase:</b> en la tarea de eco, sube k de 2 a 8. ¿Hasta qué retardo logra aprender la RNN simple? Relaciónalo con el gradiente de arriba.</p>
+  </div>
+  <div class="pn">
+    <div class="leg"><span style="color:var(--acc)">— objetivo</span><span style="color:var(--teal)">— predicción de la red</span><span id="inleg">- - entrada</span></div>
+    <div class="fig p"><svg id="pred" role="img" aria-label="Objetivo frente a predicción"></svg></div>
+    <div class="leg" style="margin-top:10px"><span>Pérdida suavizada (escala log)</span></div>
+    <div class="fig l"><svg id="loss" role="img" aria-label="Curva de pérdida"></svg></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 style="font-size:24px">Para profundizar</h2>
+  <p class="mut">Lecturas con buenas figuras para acompañar la clase: <a style="color:var(--teal)" href="https://colah.github.io/posts/2015-08-Understanding-LSTMs/">Understanding LSTM Networks (Chris Olah)</a> y <a style="color:var(--teal)" href="https://distill.pub/2019/memorization-in-rnns/">Visualizing memorization in RNNs (Distill)</a>.</p>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const ST=[[59,79,216],[79,193,198],[247,228,99],[232,69,44]];
+function col(v){const t=Math.max(0,Math.min(1,(v+1)/2))*3,i=Math.min(2,Math.floor(t)),f=t-i,a=ST[i],b=ST[i+1],c=a.map((x,k)=>Math.round(x+(b[k]-x)*f));return{bg:`rgb(${c})`,fg:(.299*c[0]+.587*c[1]+.114*c[2])>140?'#0b1433':'#ffffff'}}
+const f2=v=>Math.abs(v)>=100?v.toExponential(1):v.toFixed(2),fp=v=>v<0?`(${f2(v)})`:f2(v);
+const sci=v=>{const a=Math.abs(v);return a>=.01&&a<1000?v.toFixed(3):v.toExponential(1)};
+const S={x:[1,0,0,0,0,0,0,0],wx:1,wh:.8,b:0,wy:1,t:0};
+function run(xs=S.x){const hs=[],ys=[];let h=0;for(const x of xs){h=Math.tanh(S.wx*x+S.wh*h+S.b);hs.push(h);ys.push(S.wy*h)}return{hs,ys}}
+const ln=(a,b,c,d)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#8c97c9" stroke-width="2" marker-end="url(#ar)"/>`;
+const tx=(x,y,t,c,cl='v')=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${c}" class="${cl}">${t}</text>`;
+const U=$('#unr');
+function drawU(){const W=U.clientWidth,H=U.clientHeight;if(!W)return;const n=S.x.length,cw=W/n,{hs,ys}=run(),show=cw>=46,yY=H*.15,yH=H*.49,yX=H*.81,r=Math.min(cw*.32,24),bw=Math.min(cw*.74,72),bh=Math.min(H*.2,58),off={bg:'#1b275a',fg:'#aab3dc'};
+let s=`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8c97c9"/></marker></defs>`;
+for(let i=0;i<n;i++){const cx=cw*(i+.5),done=i<S.t,cur=i===S.t-1;
+ if(cur)s+=`<rect x="${cx-cw/2+3}" y="3" width="${cw-6}" height="${H-6}" rx="12" fill="rgba(247,228,99,.08)" stroke="rgba(247,228,99,.5)"/>`;
+ s+=`<g opacity="${done?1:.4}">`+ln(cx,yX-r,cx,yH+bh/2+3)+ln(cx,yH-bh/2,cx,yY+r+3)+(i>0?ln(cx-cw+bw/2,yH,cx-bw/2-3,yH):'');
+ const cX=col(S.x[i]),cH=done?col(hs[i]):off,cY=done?col(ys[i]):off;
+ s+=`<circle cx="${cx}" cy="${yX}" r="${r}" fill="${cX.bg}"/><rect x="${cx-bw/2}" y="${yH-bh/2}" width="${bw}" height="${bh}" rx="10" fill="${cH.bg}"/><circle cx="${cx}" cy="${yY}" r="${r}" fill="${cY.bg}"/>`;
+ if(show)s+=tx(cx,yX+5,f2(S.x[i]),cX.fg)+tx(cx,yH+5,done?f2(hs[i]):'?',cH.fg)+tx(cx,yY+5,done?f2(ys[i]):'?',cY.fg);
+ s+=`</g>`+tx(cx,H-8,(show?'t=':'')+(i+1),'#aab3dc','tk')}
+U.innerHTML=s}
+function eq(){const{hs,ys}=run(),t=S.t,E=$('#eq');if(!t){E.innerHTML='h<sub>0</sub> = 0 (la red empieza sin memoria). Pulsa <b>Siguiente</b> para procesar x<sub>1</sub>.';return}
+const hp=t>1?hs[t-2]:0,x=S.x[t-1],a=S.wx*x+S.wh*hp+S.b;
+E.innerHTML=`<div>h<sub>${t}</sub> = tanh(w<sub>x</sub>·x<sub>${t}</sub> + w<sub>h</sub>·h<sub>${t-1}</sub> + b)</div><div>&nbsp;&nbsp;&nbsp;= tanh(${fp(S.wx)}·${fp(x)} + ${fp(S.wh)}·${fp(hp)} + ${fp(S.b)}) = tanh(${f2(a)}) = <b>${f2(hs[t-1])}</b></div><div>y<sub>${t}</sub> = w<sub>y</sub>·h<sub>${t}</sub> = ${fp(S.wy)}·${fp(hs[t-1])} = <b>${f2(ys[t-1])}</b></div>`}
+function plot(el,ser,yr,ticks,fmt){const W=el.clientWidth,H=el.clientHeight;if(!W)return;const sm=W<520,p={l:sm?8:44,r:10,t:10,b:20},n=Math.max(2,...ser.map(q=>q.d.length)),X=i=>p.l+(W-p.l-p.r)*i/(n-1),Y=v=>p.t+(H-p.t-p.b)*(1-(Math.max(yr[0],Math.min(yr[1],v))-yr[0])/(yr[1]-yr[0]));let s='';
+for(const v of ticks)s+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(233,236,248,.12)"/>`+(sm?'':`<text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" class="tk">${fmt(v)}</text>`);
+for(const q of ser)if(q.d.length>1)s+=`<path d="${q.d.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('')}" fill="none" stroke="${q.c}" stroke-width="${q.w||2.5}" stroke-linejoin="round"${q.dash?' stroke-dasharray="4 5"':''}/>`;
+el.innerHTML=s}
+const G=$('#grad');
+function drawG(){const L=+$('#gl').value,lin=$('#glin').checked;$('#glo').textContent=L;const xs=Array.from({length:L},(_,i)=>i<S.x.length?S.x[i]:0),{hs}=run(xs),g=new Array(L);g[L-1]=1;
+for(let t=L-2;t>=0;t--)g[t]=g[t+1]*S.wh*(lin?1:1-hs[t+1]**2);
+const W=G.clientWidth,H=G.clientHeight;if(W){const sm=W<520,p={l:sm?8:48,r:8,t:10,b:24},yr=[-10,4],Y=v=>p.t+(H-p.t-p.b)*(1-(Math.max(yr[0],Math.min(yr[1],v))-yr[0])/(yr[1]-yr[0])),bw=(W-p.l-p.r)/L;let s='';
+for(const v of[-8,-4,0,4])s+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(233,236,248,${v?.12:.5})"/>`+(sm?'':`<text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" class="tk">${v?'1e'+v:'1'}</text>`);
+g.forEach((v,i)=>{const lv=Math.log10(Math.abs(v)||1e-300),y0=Y(0),y1=Y(lv),x=p.l+i*bw+bw*.15;s+=`<rect x="${x}" y="${Math.min(y0,y1)}" width="${bw*.7}" height="${Math.max(2,Math.abs(y1-y0))}" rx="2" fill="${lv<-1e-9?'#6b7ef5':lv>1e-9?'#e8452c':'#f7e463'}"/>`});
+s+=`<text x="${p.l+bw/2}" y="${H-6}" text-anchor="middle" class="tk">t=1</text><text x="${W-p.r-bw/2}" y="${H-6}" text-anchor="middle" class="tk">t=${L}</text>`;G.innerHTML=s}
+const a=Math.abs(g[0]);$('#gsum').innerHTML=`Lo que entró en el paso 1 llega a h<sub>${L}</sub> multiplicado por <b>${sci(g[0])}</b>.`+(a<1e-3?' En la práctica la red ya no puede aprender de ese paso.':a>1e3?' El gradiente explotó: el entrenamiento se vuelve inestable.':' La señal todavía llega.')}
+function meter(lab,v,lo,hi){const z=lo<0?50:0,w=Math.abs(v)/(hi-lo)*100,l=v<0?z-w:z;return`<div class="mt"><span>${lab}</span><div class="bar"${lo<0?'':' style="--x:0"'}><i style="left:${l}%;width:${w}%;background:${col(Math.max(-1,Math.min(1,v/2))).bg}"></i></div><output>${f2(v)}</output></div>`}
+const M=$('#mem');
+function lstm(){const c=+$('#lc').value,f=+$('#lf').value,i=+$('#li').value,g=+$('#lg').value,o=+$('#lo').value,ct=f*c+i*g,ht=o*Math.tanh(ct);
+for(const k of['lc','lf','li','lg','lo'])$('#'+k+'o').textContent=f2(+$('#'+k).value);
+$('#meters').innerHTML=meter('f·c<sub>t−1</sub>: lo que se conserva',f*c,-3,3)+meter('i·g: lo nuevo que se escribe',i*g,-3,3)+meter('c<sub>t</sub>: nueva memoria',ct,-3,3)+meter('h<sub>t</sub> = o·tanh(c<sub>t</sub>)',ht,-3,3);
+const a=[1],b=[1];for(let k=1;k<=30;k++){a.push(a[k-1]*f);b.push(Math.tanh(S.wh*b[k-1]))}
+plot(M,[{d:a,c:'#f7e463'},{d:b,c:'#4fc1c6'}],[-1.05,1.05],[-1,0,1],v=>v)}
+// ----- entrenamiento -----
+let N={},on=false;
+const rn=s=>(Math.random()*2-1)*s;
+function lcg(seed){let x=seed;return()=>(x=(x*1664525+1013904223)%4294967296)/4294967296}
+function data(len,test){const k=+$('#kk').value,xs=[],ds=[];if($('#task').value==='seno'){const ph=test?0:Math.random()*6.283;for(let t=0;t<=len;t++)xs.push(Math.sin(ph+.3*t));return{xs:xs.slice(0,len),ds:xs.slice(1)}}
+const r=test?lcg(7):Math.random;for(let t=0;t<len;t++)xs.push(r()*2-1);for(let t=0;t<len;t++)ds.push(t>=k?xs[t-k]:0);return{xs,ds}}
+function init(){const H=+$('#hu').value,s=1/Math.sqrt(H);N={H,Wx:Float64Array.from({length:H},()=>rn(.8)),Wh:Float64Array.from({length:H*H},()=>rn(s)),b:new Float64Array(H),Wy:Float64Array.from({length:H},()=>rn(s)),by:new Float64Array(1),P:['Wx','Wh','b','Wy','by'],st:0,it:0,loss:[],sm:null};
+N.m=N.P.map(k=>new Float64Array(N[k].length));N.v=N.P.map(k=>new Float64Array(N[k].length));N.test=data(60,true);drawT()}
+function fwd(xs){const{H,Wx,Wh,b,Wy,by}=N,hs=[new Float64Array(H)],ys=[];for(let t=0;t<xs.length;t++){const hp=hs[t],h=new Float64Array(H);for(let i=0;i<H;i++){let a=Wx[i]*xs[t]+b[i];for(let j=0;j<H;j++)a+=Wh[i*H+j]*hp[j];h[i]=Math.tanh(a)}hs.push(h);let y=by[0];for(let i=0;i<H;i++)y+=Wy[i]*h[i];ys.push(y)}return{hs,ys}}
+function step(){const{xs,ds}=data(30),{hs,ys}=fwd(xs),{H,Wh,Wy}=N,T=xs.length,g={};for(const k of N.P)g[k]=new Float64Array(N[k].length);let L=0,dn=new Float64Array(H);
+for(let t=T-1;t>=0;t--){const e=ys[t]-ds[t],dy=2*e/T,h=hs[t+1],hp=hs[t],da=new Float64Array(H);L+=e*e/T;g.by[0]+=dy;
+ for(let i=0;i<H;i++){g.Wy[i]+=dy*h[i];da[i]=(dy*Wy[i]+dn[i])*(1-h[i]*h[i])}dn=new Float64Array(H);
+ for(let i=0;i<H;i++){g.Wx[i]+=da[i]*xs[t];g.b[i]+=da[i];for(let j=0;j<H;j++){g.Wh[i*H+j]+=da[i]*hp[j];dn[j]+=Wh[i*H+j]*da[i]}}}
+let nr=0;for(const k of N.P)for(const v of g[k])nr+=v*v;const sc=Math.sqrt(nr)>1?1/Math.sqrt(nr):1;N.st++;const lr=.01,b1=.9,b2=.999,c1=1-b1**N.st,c2=1-b2**N.st;
+N.P.forEach((k,q)=>{const P=N[k],m=N.m[q],v=N.v[q],G2=g[k];for(let i=0;i<P.length;i++){const gi=G2[i]*sc;m[i]=b1*m[i]+(1-b1)*gi;v[i]=b2*v[i]+(1-b2)*gi*gi;P[i]-=lr*(m[i]/c1)/(Math.sqrt(v[i]/c2)+1e-8)}});return L}
+function drawT(){const{xs,ds}=N.test,{ys}=fwd(xs),eco=$('#task').value==='eco';$('#inleg').style.display=eco?'':'none';
+plot($('#pred'),[...(eco?[{d:xs,c:'rgba(233,236,248,.35)',w:1.5,dash:1}]:[]),{d:ds,c:'#f7e463'},{d:ys,c:'#4fc1c6'}],[-1.3,1.3],[-1,0,1],v=>v);
+plot($('#loss'),[{d:N.loss.map(v=>Math.log10(v+1e-9)),c:'#e8452c'}],[-4,.5],[-4,-3,-2,-1,0],v=>v?'1e'+v:'1');
+$('#sit').textContent=N.it.toLocaleString('es-CO');$('#sls').textContent=N.sm==null?'—':N.sm<.001?N.sm.toExponential(1):N.sm.toFixed(3)}
+function loop(){if(!on)return;for(let i=0;i<15;i++){const L=step();N.sm=N.sm==null?L:.98*N.sm+.02*L;N.it++;if(N.it%10===0)N.loss.push(N.sm)}if(N.loss.length>600)N.loss=N.loss.filter((_,i)=>i%2===0);drawT();requestAnimationFrame(loop)}
+$('#tgo').addEventListener('click',()=>{on=!on;$('#tgo').textContent=on?'Pausar':'Entrenar';if(on)loop()});
+$('#trs').addEventListener('click',init);
+for(const id of['task','kk','hu'])$('#'+id).addEventListener('input',()=>{$('#kko').textContent=$('#kk').value;$('#huo').textContent=$('#hu').value;init()});
+// ----- controles de la RNN -----
+function all(){for(const k of['wx','wh','b','wy'])$('#'+k+'o').textContent=f2(S[k]);drawU();eq();drawG();lstm()}
+for(const k of['wx','wh','b','wy'])$('#'+k).addEventListener('input',e=>{S[k]=+e.target.value;all()});
+function setSeq(str){const v=str.split(/[\s,;]+/).map(Number).filter(n=>str.trim()&&Number.isFinite(n)).map(n=>Math.max(-2,Math.min(2,n))).slice(0,12);if(v.length<2)return;S.x=v;S.t=Math.min(S.t,v.length);all()}
+$('#seq').addEventListener('change',e=>setSeq(e.target.value));
+$('#presets').addEventListener('click',e=>{const p=e.target.closest('button');if(!p)return;$('#seq').value=p.dataset.p.split(',').join(', ');S.t=0;setSeq(p.dataset.p)});
+let timer=null;const stop=()=>{clearInterval(timer);timer=null;$('#play').textContent='Reproducir'};
+const go=d=>{S.t=Math.max(0,Math.min(S.x.length,S.t+d));drawU();eq()};
+$('#next').addEventListener('click',()=>go(1));$('#prev').addEventListener('click',()=>go(-1));$('#reset').addEventListener('click',()=>{stop();S.t=0;drawU();eq()});
+$('#play').addEventListener('click',()=>{if(timer)return stop();if(S.t>=S.x.length)S.t=0;$('#play').textContent='Pausar';go(0);timer=setInterval(()=>{if(S.t>=S.x.length)return stop();go(1)},750)});
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)});
+$('#gl').addEventListener('input',drawG);$('#glin').addEventListener('change',drawG);
+for(const k of['lc','lf','li','lg','lo'])$('#'+k).addEventListener('input',lstm);
+$('#kko').textContent=$('#kk').value;$('#huo').textContent=$('#hu').value;
+const ro=new ResizeObserver(()=>{drawU();drawG();lstm();if(N.test)drawT()});for(const el of[U,G,M,$('#pred'),$('#loss')])ro.observe(el);
+init();all();
+}
+</script>
+</body>
+</html>
