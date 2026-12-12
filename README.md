@@ -8,6 +8,8 @@
 
 [Entregable Proyecto 3 - Fecha Máxima 11 de Diciembre](https://drive.google.com/drive/folders/1TbB0K_T81x6KelbRJQmSew-YR93Xv2JB?usp=sharing)
 
+[Entregable Proyecto 4 - Fecha Máxima 18 de Diciembre](https://drive.google.com/drive/folders/1CkK_W-sFF_k0bkTr8PbxTxOmDojysZOJ?usp=sharing)
+
 ## Descripción del curso
 
 El curso de **Aprendizaje Profundo y Reforzado** introduce los fundamentos teóricos y prácticos del aprendizaje profundo como una subdisciplina del aprendizaje de máquina basada en redes neuronales artificiales multicapa. A lo largo del curso, los estudiantes desarrollarán competencias para diseñar, entrenar y evaluar modelos de redes neuronales aplicados al procesamiento de imágenes, texto, audio y secuencias temporales.
