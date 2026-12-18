@@ -1,0 +1,38 @@
+# Aprendizaje por refuerzo
+
+> Agentes que aprenden por prueba y error a partir de una recompensa, de los procesos de decisión de Markov a Q-learning, DQN, PPO y el ajuste de los modelos de lenguaje con retroalimentación humana.
+
+Curso visual e interactivo de Alexander A. Ramírez M., con licencia CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.es). Sitio: https://aaramirez.github.io/aprendizaje-por-refuerzo/
+
+Cada página tiene su versión en Markdown (el mismo nombre con .md). El curso entero en un solo archivo: https://aaramirez.github.io/aprendizaje-por-refuerzo/curso-completo.md
+
+## Tabla de contenido
+
+- [Tabla de contenido](https://aaramirez.github.io/aprendizaje-por-refuerzo/temario.md)
+
+## Parte 1 · El problema
+
+- [01. Aprender por recompensa](https://aaramirez.github.io/aprendizaje-por-refuerzo/01-aprender-por-recompensa.md)
+- [02. Procesos de decisión de Markov](https://aaramirez.github.io/aprendizaje-por-refuerzo/02-procesos-de-decision-de-markov.md)
+- [03. Valor y política](https://aaramirez.github.io/aprendizaje-por-refuerzo/03-valor-y-politica.md)
+
+## Parte 2 · Con el mapa en la mano
+
+- [04. Programación dinámica](https://aaramirez.github.io/aprendizaje-por-refuerzo/04-programacion-dinamica.md)
+
+## Parte 3 · Aprender de la experiencia
+
+- [05. Monte Carlo](https://aaramirez.github.io/aprendizaje-por-refuerzo/05-monte-carlo.md)
+- [06. Diferencias temporales](https://aaramirez.github.io/aprendizaje-por-refuerzo/06-diferencias-temporales.md)
+- [07. Q-learning](https://aaramirez.github.io/aprendizaje-por-refuerzo/07-q-learning.md)
+
+## Parte 4 · Refuerzo profundo
+
+- [08. DQN](https://aaramirez.github.io/aprendizaje-por-refuerzo/08-dqn.md)
+- [09. Gradiente de política](https://aaramirez.github.io/aprendizaje-por-refuerzo/09-gradiente-de-politica.md)
+- [10. PPO](https://aaramirez.github.io/aprendizaje-por-refuerzo/10-ppo.md)
+
+## Parte 5 · Del laboratorio al mundo
+
+- [11. El puente con RLHF](https://aaramirez.github.io/aprendizaje-por-refuerzo/11-puente-con-rlhf.md)
+- [12. El refuerzo en el mundo](https://aaramirez.github.io/aprendizaje-por-refuerzo/12-refuerzo-en-el-mundo.md)

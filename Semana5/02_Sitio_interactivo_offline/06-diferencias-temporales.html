@@ -1,0 +1,1396 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diferencias temporales · Aprendizaje por refuerzo · Aprendizaje por refuerzo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Agentes que aprenden por prueba y error a partir de una recompensa, de los procesos de decisión de Markov a Q-learning, DQN, PPO y el ajuste de los modelos de lenguaje con retroalimentación humana.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="diferencias-temporales">
+<header class="topbar"><a class="brand" href="index.html">Aprendizaje por <b>refuerzo</b></a><span class="eyebrow">Curso visual e interactivo · Datos e inteligencia artificial</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 06 DE 12</span><h1>Diferencias temporales: TD(0) y SARSA</h1><p class="lede">No hace falta esperar al final para aprender: cada paso trae una predicción nueva que permite corregir la anterior. Este capítulo presenta el aprendizaje por diferencias temporales, la idea más característica del refuerzo moderno, su versión para elegir acciones, SARSA, y su eco en el cerebro.</p><p class="descargas"><a href="06-diferencias-temporales.md" download>Descargar en Markdown (.md)</a><a href="curso-completo.md" download>El curso completo (.md)</a></p></header>
+<section><h2>La idea de Sutton (1988): corregir una predicción con la siguiente</h2><div class="prose"><p>Ulises Robles miró los registros del simulador y le hizo a Noemí Ferrer una pregunta incómoda: «cuando un robot patina en la zona de lavado y se demora, todos sabemos en ese mismo momento que el viaje va a salir más largo. ¿Por qué el algoritmo tiene que esperar a que llegue al muelle para enterarse?». Con Monte Carlo, la respuesta es que el retorno completo no se conoce hasta el final. Pero la pregunta de Ulises apunta a algo cierto: en el momento del resbalón ya hay información nueva, y desperdiciarla es un lujo.</p></div><div class="analogia"><b>Imagínalo así</b><p>El lunes, el pronóstico dice que el sábado va a llover con 80 % de probabilidad. El martes, el pronóstico para el mismo sábado baja a 50 %. ¿Esperas al sábado para saber si el pronóstico del lunes era bueno? No: el martes ya sabes que el del lunes estaba algo alto, porque el pronóstico del martes tiene más información. Puedes corregir el del lunes con el del martes, y el del martes con el del miércoles, sin esperar a ver el cielo del sábado.</p></div><div class="prose"><p>Esa es la idea del <b>aprendizaje por diferencias temporales</b> (<i>temporal-difference learning</i>, TD): corregir una predicción con la predicción siguiente, que llega un paso después y sabe un poco más. El nombre viene de que el aprendizaje usa la diferencia entre dos predicciones hechas en momentos distintos. Richard Sutton la formalizó en 1988 en el artículo «Learning to Predict by the Methods of Temporal Differences», aunque tiene raíces anteriores, como el programa de damas de Arthur Samuel (1959), que ajustaba su evaluación de una posición según la evaluación de las posiciones que venían después.</p><p>La diferencia con Monte Carlo se ve mejor con un ejemplo del almacén. Noemí le pide al simulador que, en cada punto del camino, prediga cuánto va a durar en total un viaje.</p></div><figure class="fig fig-comparacion" id="06-diagrama-1"><div class="lienzo"><svg viewBox="0 0 930 370" style="min-width:740px" role="img" aria-label="Dos gráficas con el tiempo total previsto de un viaje del robot en cinco puntos del camino: 6, 6, 8, 8 y 9 minutos. En la de Monte Carlo, cada predicción se corrige al final hacia el total real de 9 minutos; en la de TD, cada predicción se corrige en el momento hacia la predicción siguiente">
+<defs><marker id="c6d1-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker><marker id="c6d1-apl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--c-apl)"/></marker><marker id="c6d1-tra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--c-tra)"/></marker></defs>
+<text x="20" y="28" class="t t-xs t-b t-m">¿CUÁNTO TARDA EL VIAJE? LA PREDICCIÓN DEL TOTAL EN CADA PUNTO DEL CAMINO</text>
+<text x="20" y="60" class="t t-b k-apl">Monte Carlo: corrige todo al final, hacia el real (9)</text>
+<path d="M40 266H420" class="ln" style="opacity:.3"/>
+<text x="34" y="270" class="t t-xs t-m" text-anchor="end">5</text>
+<path d="M40 232H420" class="ln" style="opacity:.3"/>
+<text x="34" y="236" class="t t-xs t-m" text-anchor="end">6</text>
+<path d="M40 198H420" class="ln" style="opacity:.3"/>
+<text x="34" y="202" class="t t-xs t-m" text-anchor="end">7</text>
+<path d="M40 164H420" class="ln" style="opacity:.3"/>
+<text x="34" y="168" class="t t-xs t-m" text-anchor="end">8</text>
+<path d="M40 130H420" class="ln" style="opacity:.3"/>
+<text x="34" y="134" class="t t-xs t-m" text-anchor="end">9</text>
+<text x="34" y="112" class="t t-xs t-m" text-anchor="start">minutos</text>
+<path d="M50 232 L138 232 L226 164 L314 164 L402 130" style="fill:none;stroke:var(--muted);stroke-width:1.5"/>
+<circle cx="50" cy="232" r="5" style="fill:var(--ink)"/>
+<text x="50" y="322" class="t t-xs t-m" text-anchor="middle">1</text>
+<circle cx="138" cy="232" r="5" style="fill:var(--ink)"/>
+<text x="138" y="322" class="t t-xs t-m" text-anchor="middle">2</text>
+<circle cx="226" cy="164" r="5" style="fill:var(--ink)"/>
+<text x="226" y="322" class="t t-xs t-m" text-anchor="middle">3</text>
+<circle cx="314" cy="164" r="5" style="fill:var(--ink)"/>
+<text x="314" y="322" class="t t-xs t-m" text-anchor="middle">4</text>
+<circle cx="402" cy="130" r="5" style="fill:var(--ink)"/>
+<text x="402" y="322" class="t t-xs t-m" text-anchor="middle">5</text>
+<path d="M56 228L56 138" class="ln" style="stroke:var(--c-apl);stroke-width:2.2" marker-end="url(#c6d1-apl)"/>
+<path d="M144 228L144 138" class="ln" style="stroke:var(--c-apl);stroke-width:2.2" marker-end="url(#c6d1-apl)"/>
+<path d="M232 160L232 138" class="ln" style="stroke:var(--c-apl);stroke-width:2.2" marker-end="url(#c6d1-apl)"/>
+<path d="M320 160L320 138" class="ln" style="stroke:var(--c-apl);stroke-width:2.2" marker-end="url(#c6d1-apl)"/>
+<text x="490" y="60" class="t t-b k-tra">TD: corrige cada predicción hacia la siguiente</text>
+<path d="M510 266H890" class="ln" style="opacity:.3"/>
+<text x="504" y="270" class="t t-xs t-m" text-anchor="end">5</text>
+<path d="M510 232H890" class="ln" style="opacity:.3"/>
+<text x="504" y="236" class="t t-xs t-m" text-anchor="end">6</text>
+<path d="M510 198H890" class="ln" style="opacity:.3"/>
+<text x="504" y="202" class="t t-xs t-m" text-anchor="end">7</text>
+<path d="M510 164H890" class="ln" style="opacity:.3"/>
+<text x="504" y="168" class="t t-xs t-m" text-anchor="end">8</text>
+<path d="M510 130H890" class="ln" style="opacity:.3"/>
+<text x="504" y="134" class="t t-xs t-m" text-anchor="end">9</text>
+<text x="504" y="112" class="t t-xs t-m" text-anchor="start">minutos</text>
+<path d="M520 232 L608 232 L696 164 L784 164 L872 130" style="fill:none;stroke:var(--muted);stroke-width:1.5"/>
+<circle cx="520" cy="232" r="5" style="fill:var(--ink)"/>
+<text x="520" y="322" class="t t-xs t-m" text-anchor="middle">1</text>
+<circle cx="608" cy="232" r="5" style="fill:var(--ink)"/>
+<text x="608" y="322" class="t t-xs t-m" text-anchor="middle">2</text>
+<circle cx="696" cy="164" r="5" style="fill:var(--ink)"/>
+<text x="696" y="322" class="t t-xs t-m" text-anchor="middle">3</text>
+<circle cx="784" cy="164" r="5" style="fill:var(--ink)"/>
+<text x="784" y="322" class="t t-xs t-m" text-anchor="middle">4</text>
+<circle cx="872" cy="130" r="5" style="fill:var(--ink)"/>
+<text x="872" y="322" class="t t-xs t-m" text-anchor="middle">5</text>
+<path d="M614 228L614 172" class="ln" style="stroke:var(--c-tra);stroke-width:2.2" marker-end="url(#c6d1-tra)"/>
+<path d="M790 160L790 138" class="ln" style="stroke:var(--c-tra);stroke-width:2.2" marker-end="url(#c6d1-tra)"/>
+<text x="20" y="352" class="t t-s t-m">1 sale de la base · 2 entra al pasillo · 3 zona de lavado (resbala) · 4 fin del pasillo · 5 llega al muelle</text>
+</svg></div><figcaption><b>¿Cuánto tarda el viaje?</b> Dos gráficas con el mismo viaje del robot, que pasa por cinco puntos: 1 sale de la base, 2 entra al pasillo, 3 cruza la zona de lavado (resbala y se demora), 4 llega al fin del pasillo y 5 llega al muelle. En cada punto, el simulador predice el tiempo total del viaje (puntos negros): 6, 6, 8, 8 y 9 minutos. A la izquierda, Monte Carlo: al terminar, corrige todas las predicciones hacia el total real, 9 minutos (flechas rosas). A la derecha, TD: en cada punto corrige la predicción anterior hacia la nueva (flechas moradas); la del punto 2 se corrige hacia 8 en cuanto el robot resbala, sin esperar a que el viaje termine.</figcaption></figure><div class="prose"><p>Con TD, la predicción del punto 2 ya aprende algo en el punto 3: «me quedé corto, desde aquí suele salir más largo». Con Monte Carlo, la misma lección llega al final, junto con todas las demás. Y si el viaje no termina nunca, con TD se sigue aprendiendo igual.</p></div></section>
+<section><h2>TD(0): el error de diferencia temporal</h2><div class="prose"><p>En la maqueta, la versión más simple de TD funciona así. El robot está en la casilla <span class="math">S_t</span>, actúa según su política, recibe la recompensa <span class="math">R_{t+1}</span> y llega a <span class="math">S_{t+1}</span>. En ese momento, en vez del retorno completo <span class="math">G_t</span> que esperaría Monte Carlo, usa como objetivo la recompensa recibida más el valor descontado de la casilla a la que llegó:</p><div class="math-display">V(S_t) \leftarrow V(S_t) + \alpha\,\big[R_{t+1} + \gamma\, V(S_{t+1}) - V(S_t)\big]</div><p>La expresión <span class="math">R_{t+1} + \gamma V(S_{t+1})</span> es el <b>objetivo TD</b> (<i>TD target</i>). La diferencia entre el objetivo y la estimación actual es el <b>error de diferencia temporal</b> o <b>error TD</b> (<i>TD error</i>), que se escribe <span class="math">\delta</span> (delta minúscula):</p><div class="math-display">\delta_t = R_{t+1} + \gamma\, V(S_{t+1}) - V(S_t)</div><p>Es otra vez el patrón del capítulo 1, nueva estimación = vieja + paso × (objetivo − vieja), con un objetivo que llega un paso después en lugar de al final. Si <span class="math">\delta</span> es positivo, las cosas salieron mejor de lo que la estimación esperaba y el valor de <span class="math">S_t</span> sube; si es negativo, salieron peor y baja. El número <span class="math">\alpha</span> (alfa) es la <b>tasa de aprendizaje</b> (<i>learning rate</i>) o <b>tamaño de paso</b> (<i>step size</i>): qué fracción del error se corrige en cada paso. Este algoritmo se llama <b>TD(0)</b>, o TD de un paso: el cero se entiende en la última sección.</p><p>Fíjate en lo que tiene de raro el objetivo: usa <span class="math">V(S_{t+1})</span>, que es otra estimación, tan imperfecta como la que se está corrigiendo. Actualizar una estimación usando otra estimación se llama <b><i>bootstrapping</b></i> (de la expresión «levantarse tirando de los cordones de las propias botas»). La programación dinámica del capítulo 4 también hacía <i>bootstrapping</i>: usaba el valor de las casillas vecinas. Monte Carlo no: usaba retornos reales. TD junta lo mejor de los dos: aprende de la experiencia, como Monte Carlo, y hace <i>bootstrapping</i>, como la programación dinámica.</p></div><div class="analogia"><b>Imagínalo así</b><p>Un aprendiz de cocina prueba la salsa a mitad de la receta y la compara con lo que, según su experiencia, debería saber a esa altura. No espera a servir el plato para ajustar la sal. Su referencia de «cómo debería saber a mitad de camino» también es una estimación, aprendida de otras veces, y mejora con cada plato que prepara.</p></div><div class="prose"><p>Un ejemplo con números de la maqueta. Supón que, con la política al azar, el robot está en C4 con <span class="math">V(\text{C4}) = -4{,}0</span>, intenta ir a la derecha, llega a D4 y recibe −0,1. La estimación de D4 es <span class="math">V(\text{D4}) = -5{,}0</span>. Con <span class="math">\gamma = 0{,}9</span>, el objetivo TD es <span class="math">-0{,}1 + 0{,}9 \times (-5{,}0) = -4{,}6</span>; el error, <span class="math">\delta = -4{,}6 - (-4{,}0) = -0{,}6</span>. Con <span class="math">\alpha = 0{,}2</span>, el valor de C4 baja a <span class="math">-4{,}0 + 0{,}2 \times (-0{,}6) = -4{,}12</span>. Llegar a D4, junto al foso, fue peor de lo esperado, y C4 lo registra en ese mismo paso.</p></div><div class="lab" id="06-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El error TD en vivo: mira cómo cada paso corrige el valor del estado anterior</h3></div><p class="hint">Todas las casillas empiezan en cero. Pulsa «Un paso» varias veces: el recuadro muestra el objetivo TD, el error δ y el valor nuevo de la casilla que el robot acaba de dejar (borde morado). Pulsa «Caminar» para verlo andar solo, y luego «100 episodios». Mira las barras de δ: verdes cuando las cosas salen mejor de lo esperado, rojas cuando salen peor. Prueba α = 1 y α = 0,05, y cambia a la política óptima.</p><style>
+[id="06-lab-1"] .c6l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+[id="06-lab-1"] .btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+[id="06-lab-1"] canvas{width:100%;display:block;background:var(--card);border:1px solid var(--line);border-radius:8px}
+[id="06-lab-1"] .c6l1-graf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:6px;align-items:start}
+[id="06-lab-1"] .c6l1-ec{font:.86rem/1.55 var(--f-mono);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;overflow-wrap:anywhere;min-height:4.8em}
+[id="06-lab-1"] .c6l1-ec b{font-weight:700}
+[id="06-lab-1"] .c6l1-pos{color:var(--good)} [id="06-lab-1"] .c6l1-neg{color:var(--warm)}
+</style>
+<div class="btns" role="group" aria-label="Política que se evalúa" id="c6l1-pol"><span class="c6l1-rot">Política</span>
+  <button type="button" data-v="azar" aria-pressed="true">Al azar</button>
+  <button type="button" data-v="opt" aria-pressed="false">La óptima del capítulo 4</button>
+</div>
+<div class="ctls">
+  <div class="ctl"><label for="c6l1-a">Tasa de aprendizaje α</label>
+    <input type="range" id="c6l1-a" min="0.05" max="1" value="0.2" step="0.05"><output id="c6l1-a-o"></output></div>
+</div>
+<div class="btns">
+  <button type="button" id="c6l1-paso">Un paso</button>
+  <button type="button" id="c6l1-cam">Caminar</button>
+  <button type="button" id="c6l1-ep">Terminar el episodio</button>
+  <button type="button" id="c6l1-cien">100 episodios</button>
+  <button type="button" id="c6l1-cero">Reiniciar</button>
+</div>
+<div class="c6l1-ec" id="c6l1-ec" aria-live="polite"></div>
+<div class="c6l1-graf">
+  <div><span class="c6l1-rot" id="c6l1-tit">Valor estimado</span>
+    <canvas id="c6l1-c" role="img" aria-label="La cuadrícula con el valor estimado por TD(0) en cada casilla, el robot y la casilla que se acaba de corregir"></canvas></div>
+  <div><span class="c6l1-rot">Error TD de los últimos 40 pasos</span>
+    <canvas id="c6l1-d" data-prop="0.55" role="img" aria-label="Barras con el error de diferencia temporal de los últimos pasos: hacia arriba, mejor de lo esperado; hacia abajo, peor"></canvas>
+    <span class="c6l1-rot">Error frente al valor real, por episodio</span>
+    <canvas id="c6l1-e" data-prop="0.45" role="img" aria-label="Curva del error cuadrático medio entre la estimación y el valor real al terminar cada episodio"></canvas></div>
+</div>
+<div class="readout texto" id="c6l1-out" aria-live="polite"></div></div><div class="prose"><p>Al principio, casi todos los errores son pequeños y negativos: cada paso cuesta −0,1 y nadie sabe aún dónde está el premio. Las barras grandes aparecen cuando el robot cae en una trampa (−10, muy por debajo de lo esperado) o llega al muelle (+10). Episodio a episodio, esas sorpresas se propagan hacia atrás: la casilla que llevó a la trampa aprende que es peligrosa, y la que llevó a esa casilla lo aprende en la siguiente visita. Con la política al azar y <span class="math">\alpha = 0{,}2</span>, el valor estimado de la base termina rondando el valor real, −2,71, pero sin quedarse quieto: con una tasa constante, cada sorpresa lo mueve un poco. Con <span class="math">\alpha</span> más chico el error final es menor, pero tarda más en llegar.</p></div></section>
+<section><h2>Monte Carlo frente a TD: sesgo y varianza</h2><div class="prose"><p>Monte Carlo y TD(0) resuelven el mismo problema, la predicción, con objetivos distintos. Monte Carlo corrige hacia el retorno completo <span class="math">G_t</span>; TD(0), hacia <span class="math">R_{t+1} + \gamma V(S_{t+1})</span>. ¿Cuál es mejor?</p></div><div class="analogia"><b>Imagínalo así</b><p>Para estimar el precio de una casa puedes esperar a que se venda y anotar el precio real, o puedes tasarla hoy comparándola con la casa vecina, que ya tiene una tasación. El precio real no tiene sesgo, pero depende de muchos azares de la venta: quién apareció ese mes, si había urgencia. La tasación del vecino es estable, pero si esa tasación estaba mal, tu estimación hereda el error.</p></div><div class="prose"><p>La analogía resume el compromiso, que en estadística se llama <b>sesgo y varianza</b> (<i>bias and variance</i>). El retorno de Monte Carlo es una muestra sin sesgo del valor verdadero: su promedio es exactamente <span class="math">V_\pi</span>. Pero suma muchas recompensas, cada una afectada por el azar de muchos pasos, así que su varianza es grande. El objetivo TD solo depende del azar de un paso (una recompensa y una transición), así que su varianza es mucho menor. A cambio, tiene sesgo: usa <span class="math">V(S_{t+1})</span>, que al principio está mal. El sesgo va desapareciendo a medida que las estimaciones mejoran, y está demostrado que TD(0) converge al valor verdadero con una tasa de aprendizaje adecuada.</p><p>En la práctica, en muchos problemas TD aprende más rápido. El ejemplo clásico de Sutton y Barto es una <b>caminata aleatoria</b> (<i>random walk</i>) de cinco casillas, A a E, entre dos salidas. El robot empieza en el medio, en C, y en cada paso va a la izquierda o a la derecha con la misma probabilidad. Si sale por la derecha recibe +1; por la izquierda, 0. Sin descuento, el valor de cada casilla es la probabilidad de salir por la derecha: 1/6, 2/6, 3/6, 4/6 y 5/6. Al conocer el valor verdadero, se puede medir el error de cada método episodio a episodio.</p></div><div class="lab" id="06-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Monte Carlo frente a TD sobre el mismo entorno: cuál converge antes y con cuánto ruido</h3></div><p class="hint">Los dos métodos aprenden con los mismos episodios, en muchas corridas independientes; las líneas gruesas son el promedio de las corridas y las finas, una sola corrida. Pulsa «Correr el experimento» con los valores de partida. Luego prueba otros α para cada método: busca el mejor de cada uno. Después cambia al almacén con la política al azar. Por último, sube los pasos n de TD a 2, 4 y 8 y mira qué le pasa a la curva al principio y al final.</p><style>
+[id="06-lab-2"] .c6l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+[id="06-lab-2"] .btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+[id="06-lab-2"] canvas{width:100%;display:block;background:var(--card);border:1px solid var(--line);border-radius:8px}
+[id="06-lab-2"] .c6l2-ley{display:flex;flex-wrap:wrap;gap:6px 14px;font:.76rem var(--f-display);color:var(--muted);margin:4px 0}
+[id="06-lab-2"] .c6l2-ley i{display:inline-block;width:22px;height:0;vertical-align:middle;margin-right:4px;border-top:3px solid}
+[id="06-lab-2"] .c6l2-cam{width:100%;display:block;margin:4px 0 8px}
+</style>
+<div class="btns" role="group" aria-label="Entorno" id="c6l2-ent"><span class="c6l2-rot">Entorno</span>
+  <button type="button" data-v="caminata" aria-pressed="true">Caminata de 5 casillas</button>
+  <button type="button" data-v="almacen" aria-pressed="false">Almacén con política al azar</button>
+</div>
+<canvas class="c6l2-cam" id="c6l2-m" data-prop="0.16" role="img" aria-label="Dibujo del entorno elegido"></canvas>
+<div class="ctls">
+  <div class="ctl"><label for="c6l2-at">α de TD</label>
+    <input type="range" id="c6l2-at" min="0.02" max="0.5" value="0.1" step="0.02"><output id="c6l2-at-o"></output></div>
+  <div class="ctl"><label for="c6l2-n">Pasos n de TD (1 es TD(0))</label>
+    <input type="range" id="c6l2-n" min="0" max="4" value="0" step="1"><output id="c6l2-n-o"></output></div>
+  <div class="ctl"><label for="c6l2-am">α de Monte Carlo</label>
+    <input type="range" id="c6l2-am" min="0.01" max="0.2" value="0.02" step="0.01"><output id="c6l2-am-o"></output></div>
+</div>
+<div class="btns">
+  <button type="button" id="c6l2-go">Correr el experimento</button>
+</div>
+<div class="c6l2-ley"><span><i style="border-color:var(--c-tra)"></i>TD (promedio de las corridas)</span><span><i style="border-color:var(--c-apl)"></i>Monte Carlo (promedio)</span><span><i style="border-color:var(--muted);border-top-width:1px"></i>una sola corrida de cada uno</span></div>
+<span class="c6l2-rot" id="c6l2-tit">Error cuadrático medio frente al valor real</span>
+<canvas id="c6l2-c" data-prop="0.55" role="img" aria-label="Curvas del error de TD y de Monte Carlo frente al valor real a medida que se juegan episodios, promediadas sobre muchas corridas"></canvas>
+<div class="readout texto" id="c6l2-out" aria-live="polite"></div></div><div class="prose"><p>En la caminata, con los valores del laboratorio y 100 corridas, TD(0) con <span class="math">\alpha = 0{,}1</span> termina con un error de 0,057 tras 100 episodios; Monte Carlo con <span class="math">\alpha = 0{,}02</span>, con 0,085. La diferencia ya se nota a los 10 episodios: 0,13 contra 0,20. Y la línea fina de una sola corrida de Monte Carlo salta mucho más que la de TD: de corrida a corrida, su error final varía ± 0,042, contra ± 0,025 de TD. Probando varios α, el mejor TD sigue ganándole al mejor Monte Carlo. En el almacén, con la política al azar, 30 corridas de 300 episodios, la ventaja se mantiene (0,69 contra 0,85), aunque es menor: allí las recompensas de ±10 hacen que hasta un solo paso tenga bastante ruido.</p><p>TD tiene una ventaja más sutil: aprovecha la propiedad de Markov. Al actualizar C4 con el valor de D4, usa todo lo que ya se aprendió sobre D4 en otros episodios, incluso los que nunca pasaron por C4. Monte Carlo trata cada episodio por separado y no comparte nada entre estados. Si el estado no cumple bien la propiedad de Markov (si «estar en D4» no resume todo lo importante), esa ventaja se vuelve una debilidad, y Monte Carlo resulta más robusto.</p></div><div class="caso"><b>Un caso real</b><p>En el capítulo 3 apareció TD-Gammon, el programa de backgammon que Gerald Tesauro, de IBM, presentó en 1992: una red neuronal que estimaba la probabilidad de ganar desde cada posición y elegía la jugada que llevaba a la mejor. El método con que se entrenó es el de este capítulo. Jugando contra sí mismo, después de cada jugada corregía su estimación de la posición anterior hacia la de la posición siguiente: un error TD en cada movimiento, con trazas de elegibilidad como las de la última sección. No tenía estrategia programada por expertos. Tras cientos de miles de partidas, y más de un millón en sus versiones posteriores, jugaba al nivel de los mejores humanos, y algunas de sus aperturas, que los expertos consideraban malas, terminaron adoptadas por los profesionales. Dos décadas después, DQN y AlphaGo partieron de la misma idea.</p></div></section>
+<section><h2>SARSA: control <i>on-policy</i> paso a paso</h2><div class="prose"><p>TD(0) predice el valor de una política. Para controlar, es decir, para encontrar una buena política, se aplica el mismo razonamiento que en el capítulo 5: sin modelo, hay que estimar <span class="math">Q</span> y no <span class="math">V</span>, y hay que explorar. Con eso, la regla de TD se traslada directamente a los pares de estado y acción:</p><div class="math-display">Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha\,\big[R_{t+1} + \gamma\, Q(S_{t+1}, A_{t+1}) - Q(S_t, A_t)\big]</div><p>Para hacer esta actualización hacen falta cinco piezas: el estado <span class="math">S_t</span>, la acción <span class="math">A_t</span>, la recompensa <span class="math">R_{t+1}</span>, el estado siguiente <span class="math">S_{t+1}</span> y la acción siguiente <span class="math">A_{t+1}</span>. Sus iniciales le dan el nombre al algoritmo: <b>SARSA</b>. Lo propusieron Gavin Rummery y Mahesan Niranjan en 1994, y el nombre corto se lo puso Sutton poco después.</p></div><figure class="fig fig-flujo" id="06-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 256" style="min-width:720px" role="img" aria-label="Las cinco piezas de un paso de SARSA en fila: la casilla actual C4, la acción derecha, la recompensa −0,1, la casilla siguiente D4 y la acción siguiente derecha, y debajo la regla de actualización de Q con esas cinco piezas">
+<defs><marker id="c6d3-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker><marker id="c6d3-tra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--c-tra)"/></marker><marker id="c6d3-fis" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--c-fis)"/></marker><marker id="c6d3-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--c-red)"/></marker></defs>
+<text x="20" y="28" class="t t-xs t-b t-m">EL NOMBRE ES LA RECETA: S, A, R, S′, A′</text>
+<rect x="30" y="46" width="140" height="86" rx="10" class="c-red"/>
+<text x="100" y="76" class="t t-b k-red" text-anchor="middle" style="font-size:20px">S</text>
+<text x="100" y="98" class="t t-xs" text-anchor="middle">casilla actual</text>
+<text x="100" y="118" class="t t-s t-mono" text-anchor="middle">C4</text>
+<path d="M170 89H203" class="ln" style="stroke-width:1.6" marker-end="url(#c6d3-muted)"/>
+<rect x="205" y="46" width="140" height="86" rx="10" class="c-tra"/>
+<text x="275" y="76" class="t t-b k-tra" text-anchor="middle" style="font-size:20px">A</text>
+<text x="275" y="98" class="t t-xs" text-anchor="middle">acción elegida</text>
+<text x="275" y="118" class="t t-s t-mono" text-anchor="middle">derecha</text>
+<path d="M345 89H378" class="ln" style="stroke-width:1.6" marker-end="url(#c6d3-muted)"/>
+<rect x="380" y="46" width="140" height="86" rx="10" class="c-fis"/>
+<text x="450" y="76" class="t t-b k-fis" text-anchor="middle" style="font-size:20px">R</text>
+<text x="450" y="98" class="t t-xs" text-anchor="middle">recompensa</text>
+<text x="450" y="118" class="t t-s t-mono" text-anchor="middle">−0,1</text>
+<path d="M520 89H553" class="ln" style="stroke-width:1.6" marker-end="url(#c6d3-muted)"/>
+<rect x="555" y="46" width="140" height="86" rx="10" class="c-red"/>
+<text x="625" y="76" class="t t-b k-red" text-anchor="middle" style="font-size:20px">S′</text>
+<text x="625" y="98" class="t t-xs" text-anchor="middle">casilla siguiente</text>
+<text x="625" y="118" class="t t-s t-mono" text-anchor="middle">D4</text>
+<path d="M695 89H728" class="ln" style="stroke-width:1.6" marker-end="url(#c6d3-muted)"/>
+<rect x="730" y="46" width="140" height="86" rx="10" class="c-tra"/>
+<text x="800" y="76" class="t t-b k-tra" text-anchor="middle" style="font-size:20px">A′</text>
+<text x="800" y="98" class="t t-xs" text-anchor="middle">acción siguiente</text>
+<text x="800" y="118" class="t t-s t-mono" text-anchor="middle">derecha</text>
+<text x="380" y="162" class="t t-s t-m" text-anchor="middle">A′ se elige con la misma política ε-codiciosa y de verdad se ejecuta en el paso siguiente: por eso es on-policy.</text>
+<rect x="90" y="182" width="720" height="60" rx="10" class="caja"/>
+<text x="450" y="208" class="t t-mono t-b" text-anchor="middle">Q(S, A) ← Q(S, A) + α · [ R + γ · Q(S′, A′) − Q(S, A) ]</text>
+<text x="450" y="230" class="t t-xs t-m" text-anchor="middle">objetivo: lo que pasó más lo que vale seguir haciendo lo que el robot hace</text>
+</svg></div><figcaption><b>El nombre es la receta.</b> Las cinco piezas de un paso de SARSA, en orden de izquierda a derecha: la casilla actual (azul, S = C4), la acción elegida (morado, A = derecha), la recompensa (ámbar, R = −0,1), la casilla a la que llegó (azul, S′ = D4) y la acción que el robot va a tomar en D4 (morado, A′ = derecha). Debajo, la regla: Q(S, A) se corrige hacia la recompensa más el valor descontado de Q(S′, A′). La acción A′ se elige con la misma política ε-codiciosa que está aprendiendo y de verdad se ejecuta en el paso siguiente.</figcaption></figure><div class="prose"><p>El algoritmo completo es corto. Al empezar cada episodio se elige la primera acción con la política ε-codiciosa respecto de <span class="math">Q</span>. En cada paso, el robot ejecuta la acción, observa la recompensa y el estado siguiente, elige la acción siguiente con la misma política ε-codiciosa, actualiza <span class="math">Q(S, A)</span> con la regla y pasa a la acción que acaba de elegir. Si el estado siguiente es final, el objetivo es solo la recompensa. Como la política es ε-codiciosa respecto de <span class="math">Q</span>, cada actualización de <span class="math">Q</span> cambia también la política: evaluar y mejorar ocurren en cada paso, la versión más fina de la iteración generalizada de política del capítulo 4.</p><p>SARSA es <b><i>on-policy</b></i>: aprende el valor de la política que está siguiendo, con su exploración incluida. La acción <span class="math">A_{t+1}</span> del objetivo es la que de verdad va a tomar, incluso cuando es una de las acciones al azar del ε. Por eso, el valor que aprende SARSA incluye el costo de sus propios errores de exploración. El capítulo 7 cambia una sola pieza de esta regla, y con eso obtiene un algoritmo <i>off-policy</i>, Q-learning; allí se verá cuándo esa pieza hace una diferencia importante.</p></div><div class="lab" id="06-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>SARSA en la cuadrícula: el robot aprende a moverse explorando con su propia política</h3></div><p class="hint">Pulsa «Un episodio» un par de veces y mira el recorrido (ámbar): al principio el robot camina casi al azar. Pulsa «Entrenar 100 episodios» y mira cómo aparecen las flechas. Luego «Entrenar» hasta 3.000 y compara la curva con la línea verde de la política óptima. Cambia a «Tabla Q» para ver los cuatro valores de cada casilla. Reinicia y prueba ε = 0, ε = 0,3 y α = 0,5.</p><style>
+[id="06-lab-3"] .c6l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+[id="06-lab-3"] .btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+[id="06-lab-3"] canvas{width:100%;display:block;background:var(--card);border:1px solid var(--line);border-radius:8px}
+[id="06-lab-3"] .c6l3-graf{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:6px;align-items:start}
+</style>
+<div class="ctls">
+  <div class="ctl"><label for="c6l3-e">Exploración ε</label>
+    <input type="range" id="c6l3-e" min="0" max="0.5" value="0.1" step="0.05"><output id="c6l3-e-o"></output></div>
+  <div class="ctl"><label for="c6l3-a">Tasa de aprendizaje α</label>
+    <input type="range" id="c6l3-a" min="0.05" max="1" value="0.1" step="0.05"><output id="c6l3-a-o"></output></div>
+</div>
+<div class="btns">
+  <button type="button" id="c6l3-uno">Un episodio</button>
+  <button type="button" id="c6l3-cien">Entrenar 100 episodios</button>
+  <button type="button" id="c6l3-go">Entrenar</button>
+  <button type="button" id="c6l3-cero">Reiniciar</button>
+</div>
+<div class="btns" role="group" aria-label="Qué mostrar en la cuadrícula" id="c6l3-ver"><span class="c6l3-rot">Mostrar</span>
+  <button type="button" data-v="pol" aria-pressed="true">Política codiciosa y su valor</button>
+  <button type="button" data-v="q" aria-pressed="false">Tabla Q (un triángulo por acción)</button>
+</div>
+<div class="c6l3-graf">
+  <div><span class="c6l3-rot" id="c6l3-tit">Lo aprendido</span>
+    <canvas id="c6l3-c" role="img" aria-label="La cuadrícula del almacén con lo que aprendió SARSA y el recorrido del último episodio"></canvas></div>
+  <div><span class="c6l3-rot">Retorno de cada episodio (media de 50)</span>
+    <canvas id="c6l3-g" data-prop="0.7" role="img" aria-label="Curva del retorno de cada episodio durante el entrenamiento, con la media móvil y el retorno medio de la política óptima como referencia"></canvas></div>
+</div>
+<div class="readout texto" id="c6l3-out" aria-live="polite"></div></div><div class="prose"><p>Con ε = 0,1 y α = 0,1, SARSA aprende rápido en la maqueta. A los 50 episodios, la política codiciosa todavía no llega bien al muelle; a los 100, ya toma el rodeo y, jugada sin explorar, llega el 98,7 % de las veces, con 17 de las 22 casillas apuntando como la política óptima. Tras 3.000 episodios coinciden 21 de 22. Mientras entrena, el retorno por episodio ronda 8, algo por debajo de los 8,36 de la política óptima: es el precio de seguir explorando una vez de cada diez.</p><p>Las otras configuraciones enseñan algo. Con ε = 0 (sin explorar), SARSA se queda con el primer camino que funciona: llega al muelle casi siempre, pero por una ruta más larga, y su retorno medio se estanca cerca de 7,3. Con α = 0,5, cada paso corrige la mitad del error, y una sola caída en una trampa cambia mucho los valores: la política se vuelve inestable y, en algunos tramos del entrenamiento, se olvida del camino.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>TD(0) frente a Monte Carlo y SARSA en el almacén, con numpy</h3></div><p>Vas a repetir la carrera de la caminata aleatoria con varios α y a entrenar SARSA en <code>almacen.py</code>. Necesitas la carpeta <code>refuerzo</code> con su entorno y el archivo <code>almacen.py</code> del capítulo 2.</p><ol class="steps"><li><span>Entra a la carpeta y activa el entorno:</span></li></ol><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>cd $HOME\refuerzo</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\activate</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/refuerzo</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps" start="2" style="counter-reset:st 1"><li><span>Guarda este programa como <code>td_sarsa.py</code>:</span></li></ol><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">"""TD(0) frente a Monte Carlo en la caminata de 5 casillas, y SARSA en el almacén."""</span>
+<span class="ln">import numpy as np</span>
+<span class="ln">from almacen import Almacen</span>
+<span class="ln"></span>
+<span class="ln"># 1) La caminata: casillas 1-5 (A-E), terminales 0 y 6, empieza en 3 (C), +1 solo al salir por la derecha.</span>
+<span class="ln">REAL = np.arange(7) / 6.0</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def caminata(rng):</span>
+<span class="ln">    S, R, s = [3], [], 3</span>
+<span class="ln">    while s not in (0, 6):</span>
+<span class="ln">        s += 1 if rng.random() &lt; 0.5 else -1</span>
+<span class="ln">        S.append(s)</span>
+<span class="ln">        R.append(1.0 if s == 6 else 0.0)</span>
+<span class="ln">    return S, R</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def experimento(metodo, alfa, corridas=100, episodios=100):</span>
+<span class="ln">    errores = np.zeros(episodios)</span>
+<span class="ln">    for c in range(corridas):</span>
+<span class="ln">        rng = np.random.default_rng(c)</span>
+<span class="ln">        V = np.full(7, 0.5)</span>
+<span class="ln">        V[0] = V[6] = 0.0</span>
+<span class="ln">        for k in range(episodios):</span>
+<span class="ln">            S, R = caminata(rng)</span>
+<span class="ln">            if metodo == "TD":                       # corrige en cada paso con la estimación siguiente</span>
+<span class="ln">                for t in range(len(R)):</span>
+<span class="ln">                    V[S[t]] += alfa * (R[t] + V[S[t + 1]] - V[S[t]])</span>
+<span class="ln">            else:                                     # Monte Carlo: espera al final y usa el retorno real</span>
+<span class="ln">                G = 0.0</span>
+<span class="ln">                for t in reversed(range(len(R))):</span>
+<span class="ln">                    G = R[t] + G</span>
+<span class="ln">                    V[S[t]] += alfa * (G - V[S[t]])</span>
+<span class="ln">            errores[k] += np.sqrt(np.mean((V[1:6] - REAL[1:6]) ** 2))</span>
+<span class="ln">    return errores / corridas</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">print("1) Caminata de 5 casillas: error medio (100 corridas) a los 10, 50 y 100 episodios")</span>
+<span class="ln">for metodo, alfa in [("TD", 0.05), ("TD", 0.1), ("TD", 0.15), ("MC", 0.01), ("MC", 0.02), ("MC", 0.04)]:</span>
+<span class="ln">    e = experimento(metodo, alfa)</span>
+<span class="ln">    print(f"   {metodo} alfa {alfa:&lt;5} {e[9]:.3f}  {e[49]:.3f}  {e[99]:.3f}")</span>
+<span class="ln"></span>
+<span class="ln"># 2) SARSA en el almacén: aprende Q(s, a) siguiendo su propia política epsilon-codiciosa.</span>
+<span class="ln">env = Almacen()</span>
+<span class="ln">rng = np.random.default_rng(42)</span>
+<span class="ln">Q = np.zeros((env.nS, env.nA))</span>
+<span class="ln">ALFA, EPS = 0.1, 0.1</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">def elegir(s):</span>
+<span class="ln">    if rng.random() &lt; EPS:</span>
+<span class="ln">        return int(rng.integers(env.nA))</span>
+<span class="ln">    mejores = np.flatnonzero(Q[s] == Q[s].max())</span>
+<span class="ln">    return int(rng.choice(mejores))</span>
+<span class="ln"></span>
+<span class="ln"></span>
+<span class="ln">s, _ = env.reset(seed=42)</span>
+<span class="ln">retornos = []</span>
+<span class="ln">for episodio in range(1, 3001):</span>
+<span class="ln">    s, _ = env.reset()</span>
+<span class="ln">    a, G, fin = elegir(s), 0.0, False</span>
+<span class="ln">    while not fin:</span>
+<span class="ln">        s2, r, terminado, truncado, _ = env.step(a)</span>
+<span class="ln">        G += r</span>
+<span class="ln">        if terminado:</span>
+<span class="ln">            Q[s, a] += ALFA * (r - Q[s, a])             # después de un final no hay Q(S', A')</span>
+<span class="ln">        else:</span>
+<span class="ln">            a2 = elegir(s2)</span>
+<span class="ln">            Q[s, a] += ALFA * (r + env.gamma * Q[s2, a2] - Q[s, a])</span>
+<span class="ln">            s, a = s2, a2</span>
+<span class="ln">        fin = terminado or truncado</span>
+<span class="ln">    retornos.append(G)</span>
+<span class="ln">    if episodio in (100, 300, 1000, 3000):</span>
+<span class="ln">        print(f"2) SARSA, episodio {episodio}: retorno medio de los ultimos 100 = {np.mean(retornos[-100:]):.2f}")</span>
+<span class="ln"></span>
+<span class="ln">pi = np.argmax(Q, axis=1)</span>
+<span class="ln">print("   Politica codiciosa aprendida:")</span>
+<span class="ln">env.dibujar(pi=pi)</span>
+<span class="ln">llega = 0</span>
+<span class="ln">for k in range(2000):</span>
+<span class="ln">    s, _ = env.reset(seed=10_000 + k)</span>
+<span class="ln">    fin = False</span>
+<span class="ln">    while not fin:</span>
+<span class="ln">        s, r, terminado, truncado, _ = env.step(int(pi[s]))</span>
+<span class="ln">        fin = terminado or truncado</span>
+<span class="ln">    llega += env.tipo(s) == "P"</span>
+<span class="ln">print(f"   Sin explorar, llega al premio en {llega / 20:.1f} % de 2.000 episodios")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 87 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><ol class="steps" start="3" style="counter-reset:st 2"><li><span>Córrelo (tarda menos de un minuto):</span></li></ol><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>python td_sarsa.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 td_sarsa.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> en la caminata, TD con α = 0,1 llega a un error de 0,057 a los 100 episodios, y el mejor Monte Carlo de la lista (α = 0,02) a 0,085: los mismos números del laboratorio, porque el problema es el mismo. Con α = 0,05, TD tarda más al principio (0,175 a los 10 episodios) pero termina mejor (0,036); con α grande, aprende rápido y se queda temblando. En el almacén, SARSA pasa de un retorno medio de 2,76 en los primeros 100 episodios a unos 8,5 a los 300, y la política codiciosa toma el rodeo por el pasillo de arriba y llega al muelle el 98,5 % de las veces. El robot de <code>almacen.py</code> usa el azar de numpy, distinto del de los laboratorios, así que los números de SARSA no coinciden exactamente con los del navegador.</p></div></section>
+<section><h2><i>n</i> pasos y trazas de elegibilidad: entre TD y Monte Carlo</h2><div class="prose"><p>TD(0) mira un paso adelante y después confía en la estimación; Monte Carlo mira hasta el final y no confía en nada. Entre los dos hay una familia entera de métodos. El <b>retorno de <i>n</i> pasos</b> (<i>n-step return</i>) suma las recompensas reales de los siguientes <span class="math">n</span> pasos y recién ahí usa la estimación:</p><div class="math-display">G_{t:t+n} = R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1} R_{t+n} + \gamma^n\, V(S_{t+n})</div><p>Con <span class="math">n = 1</span> es el objetivo de TD(0). Con <span class="math">n</span> tan grande que se llega al final del episodio, es el retorno completo de Monte Carlo. El <b>TD de <i>n</i> pasos</b> (<i>n-step TD</i>) usa este objetivo, con la única molestia de tener que esperar <span class="math">n</span> pasos para actualizar cada estado.</p></div><figure class="fig fig-comparacion" id="06-diagrama-2"><div class="lienzo"><svg viewBox="0 0 830 460" style="min-width:700px" role="img" aria-label="Cuatro diagramas de respaldo en una tabla de dos por dos: TD usa una muestra y un paso; Monte Carlo una muestra hasta el final; la programación dinámica todas las ramas un paso; la búsqueda exhaustiva todas las ramas hasta el final. Entre TD y Monte Carlo, los métodos de n pasos">
+<defs><marker id="c6d2-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fl-muted"/></marker></defs>
+<text x="20" y="28" class="t t-xs t-b t-m">CUÁNTO MIRA CADA MÉTODO: ANCHO (RAMAS) Y PROFUNDIDAD (PASOS)</text>
+<rect x="90" y="50" width="340" height="170" rx="10" class="caja"/>
+<circle cx="170" cy="70" r="8" class="c-red"/>
+<path d="M170 78L170 88" class="ln" style=""/>
+<circle cx="170" cy="92" r="4" style="fill:var(--c-tra)"/>
+<path d="M170 96L170 104" class="ln" style=""/>
+<circle cx="170" cy="110" r="6" class="c-red"/>
+<text x="240" y="90" class="t t-s t-b">TD (este capítulo)</text>
+<text x="240" y="110" class="t t-xs t-m">una muestra, un paso</text>
+<rect x="470" y="50" width="340" height="170" rx="10" class="caja"/>
+<circle cx="550" cy="70" r="8" class="c-red"/>
+<path d="M550 78L550 88" class="ln" style=""/>
+<circle cx="550" cy="92" r="4" style="fill:var(--c-tra)"/>
+<path d="M550 96L550 104" class="ln" style=""/>
+<circle cx="550" cy="110" r="6" class="c-red"/>
+<path d="M550 118L550 128" class="ln" style=""/>
+<circle cx="550" cy="132" r="4" style="fill:var(--c-tra)"/>
+<path d="M550 136L550 144" class="ln" style=""/>
+<circle cx="550" cy="150" r="6" class="c-red"/>
+<path d="M550 158L550 168" class="ln" style=""/>
+<circle cx="550" cy="172" r="4" style="fill:var(--c-tra)"/>
+<path d="M550 176L550 184" class="ln" style=""/>
+<rect x="544.0" y="184.0" width="12" height="12" style="fill:var(--good-soft);stroke:var(--good)"/>
+<text x="620" y="90" class="t t-s t-b">Monte Carlo (cap. 5)</text>
+<text x="620" y="110" class="t t-xs t-m">una muestra, hasta el final</text>
+<rect x="90" y="230" width="340" height="170" rx="10" class="caja"/>
+<circle cx="170" cy="250" r="8" class="c-red"/>
+<path d="M170 258L140 280" class="ln" style=""/>
+<circle cx="140" cy="283" r="4" style="fill:var(--c-tra)"/>
+<path d="M140 287L131 306" class="ln" style=""/>
+<circle cx="131" cy="311" r="5" class="c-red"/>
+<path d="M140 287L149 306" class="ln" style=""/>
+<circle cx="149" cy="311" r="5" class="c-red"/>
+<path d="M170 258L170 280" class="ln" style=""/>
+<circle cx="170" cy="283" r="4" style="fill:var(--c-tra)"/>
+<path d="M170 287L161 306" class="ln" style=""/>
+<circle cx="161" cy="311" r="5" class="c-red"/>
+<path d="M170 287L179 306" class="ln" style=""/>
+<circle cx="179" cy="311" r="5" class="c-red"/>
+<path d="M170 258L200 280" class="ln" style=""/>
+<circle cx="200" cy="283" r="4" style="fill:var(--c-tra)"/>
+<path d="M200 287L191 306" class="ln" style=""/>
+<circle cx="191" cy="311" r="5" class="c-red"/>
+<path d="M200 287L209 306" class="ln" style=""/>
+<circle cx="209" cy="311" r="5" class="c-red"/>
+<text x="240" y="270" class="t t-s t-b">Programación dinámica (cap. 4)</text>
+<text x="240" y="290" class="t t-xs t-m">todas las ramas, un paso</text>
+<rect x="470" y="230" width="340" height="170" rx="10" class="caja"/>
+<circle cx="550" cy="250" r="8" class="c-red"/>
+<path d="M550 258L520 280" class="ln" style=""/>
+<circle cx="520" cy="283" r="4" style="fill:var(--c-tra)"/>
+<path d="M520 287L511 306" class="ln" style=""/>
+<circle cx="511" cy="311" r="5" class="c-red"/>
+<path d="M511 316V370" class="ln" style="stroke-dasharray:3 3"/>
+<rect x="506.0" y="373.0" width="10" height="10" style="fill:var(--good-soft);stroke:var(--good)"/>
+<path d="M520 287L529 306" class="ln" style=""/>
+<circle cx="529" cy="311" r="5" class="c-red"/>
+<path d="M529 316V370" class="ln" style="stroke-dasharray:3 3"/>
+<rect x="524.0" y="373.0" width="10" height="10" style="fill:var(--good-soft);stroke:var(--good)"/>
+<path d="M550 258L550 280" class="ln" style=""/>
+<circle cx="550" cy="283" r="4" style="fill:var(--c-tra)"/>
+<path d="M550 287L541 306" class="ln" style=""/>
+<circle cx="541" cy="311" r="5" class="c-red"/>
+<path d="M541 316V370" class="ln" style="stroke-dasharray:3 3"/>
+<rect x="536.0" y="373.0" width="10" height="10" style="fill:var(--good-soft);stroke:var(--good)"/>
+<path d="M550 287L559 306" class="ln" style=""/>
+<circle cx="559" cy="311" r="5" class="c-red"/>
+<path d="M559 316V370" class="ln" style="stroke-dasharray:3 3"/>
+<rect x="554.0" y="373.0" width="10" height="10" style="fill:var(--good-soft);stroke:var(--good)"/>
+<path d="M550 258L580 280" class="ln" style=""/>
+<circle cx="580" cy="283" r="4" style="fill:var(--c-tra)"/>
+<path d="M580 287L571 306" class="ln" style=""/>
+<circle cx="571" cy="311" r="5" class="c-red"/>
+<path d="M571 316V370" class="ln" style="stroke-dasharray:3 3"/>
+<rect x="566.0" y="373.0" width="10" height="10" style="fill:var(--good-soft);stroke:var(--good)"/>
+<path d="M580 287L589 306" class="ln" style=""/>
+<circle cx="589" cy="311" r="5" class="c-red"/>
+<path d="M589 316V370" class="ln" style="stroke-dasharray:3 3"/>
+<rect x="584.0" y="373.0" width="10" height="10" style="fill:var(--good-soft);stroke:var(--good)"/>
+<text x="620" y="270" class="t t-s t-b">Búsqueda exhaustiva</text>
+<text x="620" y="290" class="t t-xs t-m">todas las ramas, hasta el final</text>
+<path d="M440 140H466" class="ln" style="stroke-width:1.6" marker-end="url(#c6d2-muted)"/>
+<path d="M466 140H440" class="ln" style="stroke-width:1.6" marker-end="url(#c6d2-muted)"/>
+<text x="453" y="128" class="t t-xs t-b" text-anchor="middle">n pasos</text>
+<text x="20" y="445" class="t t-s t-m">A la izquierda, un paso con bootstrapping; a la derecha, hasta el final. Arriba, con muestras y sin modelo; abajo, con el modelo.</text>
+</svg></div><figcaption><b>Cuánto mira cada método.</b> Cuatro diagramas de respaldo en una tabla de dos por dos. En las columnas, la profundidad: a la izquierda, un paso y después la estimación (<i>bootstrapping</i>); a la derecha, hasta el final del episodio. En las filas, el ancho: arriba, una sola trayectoria muestreada, sin modelo; abajo, todas las ramas posibles, con el modelo. TD está arriba a la izquierda; Monte Carlo, arriba a la derecha; la programación dinámica, abajo a la izquierda; y la búsqueda exhaustiva de todas las ramas hasta el final, abajo a la derecha. La flecha de <i>n</i> pasos recorre todo el camino entre TD y Monte Carlo.</figcaption></figure><div class="prose"><p>¿Cuál <span class="math">n</span> conviene? Depende del problema, y el laboratorio de Monte Carlo frente a TD lo deja probar. En la caminata de cinco casillas, con episodios cortos, gana <span class="math">n = 1</span>: subir <span class="math">n</span> acerca la curva a la de Monte Carlo. En el almacén, con la política al azar y <span class="math">\alpha = 0{,}1</span>, aparece el compromiso típico: con <span class="math">n = 8</span> el error baja mucho más rápido al principio (1,54 a los 30 episodios, contra 2,30 de TD(0)), porque la noticia de una trampa viaja ocho casillas de una vez; pero termina con más ruido (1,19 a los 300 episodios, contra 0,69). En problemas más grandes, los valores intermedios de <span class="math">n</span> suelen ser los mejores.</p></div><div class="analogia"><b>Imagínalo así</b><p>Cuando caminas por la arena, cada paso deja una huella que el viento va borrando. Si de repente encuentras una moneda, las huellas más frescas, las de los últimos pasos, son las que más claramente te llevaron hasta ahí; las viejas, ya medio borradas, tuvieron menos que ver. Las trazas de elegibilidad son esas huellas: cuando llega una sorpresa, se reparte el crédito entre los estados recientes, más a los más frescos.</p></div><div class="prose"><p>Hay otra forma de ir de TD a Monte Carlo sin esperar <span class="math">n</span> pasos. Cada estado visitado deja una <b>traza de elegibilidad</b> (<i>eligibility trace</i>): una marca que sube cuando el estado se visita y se desvanece un poco en cada paso, multiplicada por <span class="math">\gamma\lambda</span>, donde <span class="math">\lambda</span> (lambda) es un número entre 0 y 1. Cuando aparece un error TD, se corrigen todos los estados a la vez, cada uno en proporción a su traza. El método se llama <b>TD(λ)</b> (<i>TD lambda</i>). Con <span class="math">\lambda = 0</span>, la traza se borra enseguida y solo se corrige el último estado: es TD(0), y de ahí el cero del nombre. Con <span class="math">\lambda = 1</span>, las trazas no se borran (salvo por γ) y el resultado equivale a Monte Carlo. TD-Gammon usaba TD(λ), y existe también una versión para el control, SARSA(λ).</p></div></section>
+<section><h2>El error TD en el cerebro: la dopamina como señal de sorpresa</h2><div class="prose"><p>En los años ochenta y noventa, el neurocientífico Wolfram Schultz registró la actividad de neuronas de <b>dopamina</b> (<i>dopamine</i>), un mensajero químico del cerebro, en monos que aprendían una tarea simple: se encendía una luz y, un par de segundos después, recibían un poco de jugo. Lo que encontró no encajaba con la idea de que la dopamina es «la sustancia del placer».</p></div><figure class="fig fig-esquema" id="06-diagrama-4"><div class="lienzo"><svg viewBox="0 0 860 384" style="min-width:700px" role="img" aria-label="Tres trazos de la actividad de una neurona de dopamina: antes de aprender, un pico cuando llega el jugo sin aviso; después de aprender, el pico pasa a la luz que lo anuncia y desaparece en el jugo; si la luz aparece y el jugo no llega, la actividad cae justo cuando debía llegar. Cada caso corresponde a un error TD positivo, nulo o negativo">
+<text x="20" y="28" class="t t-xs t-b t-m">UNA NEURONA DE DOPAMINA RESPONDE A LA SORPRESA</text>
+<text x="20" y="80" class="t t-s t-b">Antes de aprender</text>
+<text x="20" y="98" class="t t-xs t-m">jugo sin aviso</text>
+<path d="M190 112H590" class="ln" style="opacity:.35"/>
+<path d="M190 112 L488 112 L500 72 L512 112 L590 112" style="fill:none;stroke:var(--c-tra);stroke-width:2.2;stroke-linejoin:round"/>
+<path d="M500 64V122" class="ln" style="stroke-dasharray:3 3"/>
+<text x="500" y="136" class="t t-xs t-m" text-anchor="middle">jugo</text>
+<text x="610" y="102" class="t t-s k-tra">δ &gt; 0 en el jugo:</text>
+<text x="610" y="120" class="t t-s k-tra">mejor de lo esperado</text>
+<text x="20" y="180" class="t t-s t-b">Después de aprender</text>
+<text x="20" y="198" class="t t-xs t-m">luz, y luego jugo</text>
+<path d="M190 212H590" class="ln" style="opacity:.35"/>
+<path d="M190 212 L238 212 L250 172 L262 212 L590 212" style="fill:none;stroke:var(--c-tra);stroke-width:2.2;stroke-linejoin:round"/>
+<path d="M250 164V222" class="ln" style="stroke-dasharray:3 3"/>
+<text x="250" y="236" class="t t-xs t-m" text-anchor="middle">luz</text>
+<path d="M500 164V222" class="ln" style="stroke-dasharray:3 3"/>
+<text x="500" y="236" class="t t-xs t-m" text-anchor="middle">jugo</text>
+<text x="610" y="202" class="t t-s k-tra">δ &gt; 0 en la luz; δ ≈ 0 en el</text>
+<text x="610" y="220" class="t t-s k-tra">jugo: ya lo esperaba</text>
+<text x="20" y="280" class="t t-s t-b">Luz y no llega el jugo</text>
+<text x="20" y="298" class="t t-xs t-m">luz, y nada</text>
+<path d="M190 312H590" class="ln" style="opacity:.35"/>
+<path d="M190 312 L238 312 L250 272 L262 312 L488 312 L500 338 L512 312 L590 312" style="fill:none;stroke:var(--c-tra);stroke-width:2.2;stroke-linejoin:round"/>
+<path d="M250 264V322" class="ln" style="stroke-dasharray:3 3"/>
+<text x="250" y="336" class="t t-xs t-m" text-anchor="middle">luz</text>
+<path d="M500 264V322" class="ln" style="stroke-dasharray:3 3"/>
+<text x="520" y="336" class="t t-xs t-m" text-anchor="start">(no llega)</text>
+<text x="610" y="302" class="t t-s k-tra">δ &lt; 0 cuando debía llegar:</text>
+<text x="610" y="320" class="t t-s k-tra">peor de lo esperado</text>
+<text x="20" y="372" class="t t-xs t-m">Registros en monos de Wolfram Schultz; la lectura como error TD es de Schultz, Dayan y Montague (1997).</text>
+</svg></div><figcaption><b>Una neurona de dopamina responde a la sorpresa.</b> Tres registros de la actividad de una neurona en el tiempo, de izquierda a derecha. Arriba, antes de aprender: el jugo llega sin aviso y la neurona responde con un pico. En el medio, después de aprender que la luz anuncia el jugo: el pico aparece con la luz y desaparece cuando llega el jugo, que ya era esperado. Abajo, cuando la luz se enciende pero el jugo no llega: la actividad cae por debajo de lo normal justo en el momento en que el jugo debía llegar. A la derecha, la lectura de cada caso como error TD: positivo, casi cero y negativo.</figcaption></figure><div class="prose"><p>Antes del aprendizaje, la neurona se activaba con el jugo. Después, se activaba con la luz, y ya no con el jugo. Y si la luz aparecía pero el jugo no, la actividad caía justo cuando el jugo debía llegar. En 1997, Schultz, Peter Dayan y Read Montague publicaron en <i>Science</i> la interpretación: esas neuronas no señalan la recompensa, sino la <b>diferencia entre la recompensa recibida y la esperada</b>. Es el error TD de este capítulo. La luz trae una predicción nueva de jugo, mejor que la anterior (δ positivo); el jugo esperado no sorprende (δ cercano a cero); el jugo que falta es peor de lo previsto (δ negativo).</p><p>La coincidencia es notable porque el algoritmo vino primero: Sutton y Barto lo desarrollaron como teoría del aprendizaje animal y como método de computación, y los registros neuronales le dieron una base biológica después. Hoy la <b>hipótesis del error de predicción de la recompensa</b> (<i>reward prediction error hypothesis</i>) es una de las teorías más estudiadas de la neurociencia del aprendizaje. Es una simplificación, y la investigación ha encontrado matices, pero la idea central sigue en pie: el cerebro, como TD, aprende de la sorpresa.</p></div><div class="ml"><b>En la práctica</b><p><b>Aprender durante el viaje.</b> Noemí cambia el entrenamiento del simulador de Monte Carlo a SARSA, y la diferencia se nota de inmediato: los robots simulados mejoran durante cada viaje, no al final, y la política útil aparece en un centenar de episodios en lugar de miles. Ulises queda conforme: con TD podría, más adelante, aprender incluso en tareas que no terminan, como mantener a los doce robots repartidos por el almacén todo el turno. Teodoro, en cambio, mira la curva de entrenamiento y pregunta por qué el retorno se queda en 8 si la política óptima da 8,36. Noemí le explica que el robot sigue probando caminos al azar una vez de cada diez, y que eso le cuesta. «¿Y no puede aprender el mejor camino mientras explora, sin pagar por explorar?», pregunta Teodoro. Puede, con un cambio pequeño en la regla de SARSA: es el capítulo 7.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>El aprendizaje por diferencias temporales corrige una predicción con la siguiente, en cada paso, sin esperar el resultado final. Su señal es el error TD, δ = R + γ·V(S′) − V(S): positivo si las cosas salieron mejor de lo esperado, negativo si salieron peor. Actualizar una estimación con otra estimación es el <i>bootstrapping</i>, y le da a TD menos varianza que Monte Carlo a cambio de un sesgo que desaparece al aprender. SARSA lleva la misma idea al control: corrige Q(S, A) con la acción que de verdad va a tomar, así que aprende el valor de la política que sigue, exploración incluida. Los métodos de <i>n</i> pasos y las trazas de elegibilidad cubren todo el camino entre TD y Monte Carlo. Y la dopamina del cerebro parece transportar una señal muy parecida al error TD.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Cuál es el objetivo de la actualización de TD(0) y en qué se diferencia del de Monte Carlo?</summary><p>TD(0) usa la recompensa del paso más el valor descontado del estado siguiente, R + γ·V(S′); Monte Carlo usa el retorno completo G hasta el final del episodio.</p></details><details><summary>¿Qué significa <i>bootstrapping</i> y cuáles de los métodos vistos lo usan?</summary><p>Actualizar una estimación usando otra estimación. Lo usan la programación dinámica y TD; Monte Carlo no, porque usa retornos reales.</p></details><details><summary>El robot está en una casilla con V = 2,0, recibe −0,1 y llega a una casilla con V = 3,0. Con γ = 0,9 y α = 0,5, ¿cuánto vale δ y cuál es el valor nuevo?</summary><p>El objetivo es −0,1 + 0,9 × 3,0 = 2,6; δ = 2,6 − 2,0 = 0,6; el valor nuevo es 2,0 + 0,5 × 0,6 = 2,3.</p></details><details><summary>¿Por qué el objetivo de TD tiene menos varianza que el de Monte Carlo?</summary><p>Porque depende del azar de un solo paso (una recompensa y una transición), mientras que el retorno de Monte Carlo suma el azar de todos los pasos hasta el final.</p></details><details><summary>¿Qué significan las letras de SARSA y por qué el algoritmo es <i>on-policy</i>?</summary><p>Estado, acción, recompensa, estado siguiente y acción siguiente. Es <i>on-policy</i> porque la acción siguiente del objetivo se elige con la misma política ε-codiciosa que se está aprendiendo y de verdad se ejecuta.</p></details><details><summary>En el experimento de Schultz, ¿qué hace la neurona de dopamina cuando la luz se enciende pero el jugo no llega, y qué error TD corresponde?</summary><p>Su actividad cae por debajo de lo normal en el momento en que debía llegar el jugo; corresponde a un error TD negativo, un resultado peor de lo esperado.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es SARSA esperado (<i>Expected SARSA</i>) y por qué reduce la varianza respecto de SARSA?<small>Pista: busca la sección 6.6 del libro de Sutton y Barto.</small></li><li>¿Qué es el entrenamiento por lotes de TD y por qué converge a la estimación de «equivalencia de certeza»?<small>Pista: busca «batch TD(0) certainty-equivalence estimate».</small></li><li>¿Qué diferencia hay entre las trazas de elegibilidad acumulativas, las de reemplazo y las «holandesas»?<small>Pista: busca «accumulating replacing dutch traces true online TD(lambda)».</small></li><li>¿Qué es el refuerzo distribucional y qué encontraron en 2020 al comparar sus predicciones con neuronas de dopamina?<small>Pista: busca «distributional reinforcement learning dopamine Nature 2020».</small></li><li>¿Qué es el modelo de Rescorla-Wagner del condicionamiento clásico y qué fenómenos explica el modelo TD que aquel no explica?<small>Pista: busca «Rescorla-Wagner model second-order conditioning TD model».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="http://incompleteideas.net/book/the-book-2nd.html" target="_blank" rel="noopener">Reinforcement Learning: An Introduction, capítulos 6, 7 y 12 <small>TD, métodos de <i>n</i> pasos y trazas de elegibilidad en el libro de Sutton y Barto (2.ª ed., 2018), gratuito, en inglés</small></a><a class="vid" href="https://link.springer.com/article/10.1007/BF00115009" target="_blank" rel="noopener">Learning to Predict by the Methods of Temporal Differences <small>el artículo de Sutton de 1988 en la revista Machine Learning, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/TD-Gammon" target="_blank" rel="noopener">TD-Gammon <small>la historia del programa de Tesauro y su influencia en el backgammon, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Temporal_difference_learning" target="_blank" rel="noopener">Temporal difference learning <small>resumen de TD con la sección sobre la dopamina y sus referencias, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+/* MundoRL: biblioteca mínima común de los labs del curso «Aprendizaje por refuerzo» (sin dependencias, con semilla).
+   Plantilla: copia este bloque DENTRO de la IIFE de tu lab (el motor solo admite <script> en línea, sin src).
+   Uso típico:
+     const M=MundoRL, m=M.cuadricula('almacen');            // la cuadrícula de referencia del curso
+     const r=M.rnd(42);
+     const {V,pi}=M.iterarValor(m);                         // valores óptimos y política óptima
+     M.dibujar(canvas,m,{raiz,V,pi,numeros:true});          // mapa de calor de V y flechas de la política
+     const ep=M.episodio(m,s=>M.elegir(pi,s,r),r);          // un episodio: ep.G, ep.Gd, ep.pasos, ep.final
+   Acciones: 0 arriba, 1 derecha, 2 abajo, 3 izquierda (el orden de CliffWalking en Gymnasium).
+   Estados: s = fila*cols + columna (fila 0 arriba), como FrozenLake y CliffWalking. Nombre de casilla: 'A5' =
+   columna A (la primera de la izquierda), fila 5 contada desde arriba. */
+const MundoRL=(function(){
+  /* ---------- Azar con semilla (mulberry32) ---------- */
+  function rnd(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r());}
+  const entero=(r,n)=>Math.floor(r()*n);
+  function barajar(n,r){const a=Array.from({length:n},(_,i)=>i);for(let i=n-1;i>0;i--){const j=entero(r,i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+  /* ---------- Números en español: punto de miles, coma decimal ---------- */
+  const nf=(n,d=0)=>{if(!isFinite(n))return '—';const s=Math.abs(n).toFixed(d).split('.');s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (n<0&&Number(Math.abs(n).toFixed(d))!==0?'−':'')+s.join(',');};
+  const pct=(x,d=1)=>nf(100*x,d)+' %';
+
+  /* ---------- Cuadrículas ---------- */
+  const ACC=['arriba','derecha','abajo','izquierda'],FLECHA=['↑','→','↓','←'],DF=[-1,0,1,0],DC=[0,1,0,-1];
+  /* Caracteres: '.' piso, '#' pared (estantería), 'S' inicio, 'P' premio (termina), 'T' trampa (termina),
+     'C' acantilado (castigo y vuelta al inicio, no termina: CliffWalking). */
+  const MAPAS={
+    almacen:['.....P',
+             '.###.T',
+             '...T..',
+             '.#....',
+             '..S#..'],
+    acantilado:['............','............','............','SCCCCCCCCCCP'],
+    lago4:['S...','.T.T','...T','T..P']
+  };
+  /* Recompensas y dinámica por defecto de la cuadrícula de referencia. */
+  const DEF={paso:-0.1,premio:10,trampa:-10,acantilado:-100,resbalar:0.2,gamma:0.9,maxPasos:100};
+  const PRESET={
+    almacen:{},
+    acantilado:{paso:-1,premio:-1,resbalar:0,gamma:1,maxPasos:200},          // CliffWalking-v1 de Gymnasium
+    lago4:{paso:0,premio:1,trampa:0,resbalar:2/3,gamma:0.99,maxPasos:100}      // FrozenLake-v1 4x4, resbaloso
+  };
+  function cuadricula(mapa,o){
+    const clave=typeof mapa==='string'?mapa:null;
+    const filas=(clave?MAPAS[clave]:mapa).slice();
+    const op=Object.assign({},DEF,clave?PRESET[clave]:{},o||{});
+    const nF=filas.length,nC=filas[0].length,nS=nF*nC,tipo=[];
+    let inicio=0;
+    for(let f=0;f<nF;f++)for(let c=0;c<nC;c++){const t=filas[f][c]||'.';tipo.push(t);if(t==='S')inicio=f*nC+c;}
+    const m={mapa:filas,filas:nF,cols:nC,nS,nA:4,tipo,inicio,gamma:op.gamma,maxPasos:op.maxPasos,op,
+      esPared:s=>tipo[s]==='#',esTerminal:s=>tipo[s]==='P'||tipo[s]==='T',
+      fila:s=>Math.floor(s/nC),col:s=>s%nC,
+      nombre:s=>String.fromCharCode(65+s%nC)+(Math.floor(s/nC)+1)};
+    m.libres=[];for(let s=0;s<nS;s++)if(!m.esPared(s)&&!m.esTerminal(s))m.libres.push(s);
+    /* Adónde lleva moverse en la dirección d desde s (paredes y bordes: se queda). */
+    function mover(s,d){const f=m.fila(s)+DF[d],c=m.col(s)+DC[d];if(f<0||f>=nF||c<0||c>=nC)return s;const s2=f*nC+c;return tipo[s2]==='#'?s:s2;}
+    function resultado(s2){const t=tipo[s2];
+      if(t==='P')return {s2,r:op.premio,fin:true};
+      if(t==='T')return {s2,r:op.trampa,fin:true};
+      if(t==='C')return {s2:inicio,r:op.acantilado,fin:false,cayo:true};
+      return {s2,r:op.paso,fin:false};}
+    /* P[s][a]: lista de {p,s2,r,fin} (como env.unwrapped.P de Gymnasium). Con probabilidad 1−resbalar va adonde
+       quiere; con resbalar/2 se desvía a cada lado (nunca hacia atrás). */
+    m.reconstruir=function(){
+      m.P=[];
+      for(let s=0;s<nS;s++){const fila=[];
+        for(let a=0;a<4;a++){const lista=[];
+          if(m.esPared(s)||m.esTerminal(s)){fila.push([{p:1,s2:s,r:0,fin:true}]);continue;}
+          const q=op.resbalar,opciones=[[a,1-q],[(a+1)%4,q/2],[(a+3)%4,q/2]];
+          for(const [d,p] of opciones){if(p<=0)continue;const res=resultado(mover(s,d));
+            const ya=lista.find(x=>x.s2===res.s2&&x.r===res.r);if(ya)ya.p+=p;else lista.push(Object.assign({p},res));}
+          fila.push(lista);}
+        m.P.push(fila);}
+    };
+    m.reconstruir();
+    /* Cambia una casilla (para labs donde el lector arma la cuadrícula) o una opción, y recalcula P. */
+    m.poner=function(s,t){tipo[s]=t;if(t==='S'){for(let i=0;i<nS;i++)if(i!==s&&tipo[i]==='S')tipo[i]='.';inicio=s;m.inicio=s;}
+      m.libres=[];for(let i=0;i<nS;i++)if(!m.esPared(i)&&!m.esTerminal(i))m.libres.push(i);m.reconstruir();};
+    m.opcion=function(k,v){op[k]=v;if(k==='gamma')m.gamma=v;if(k==='maxPasos')m.maxPasos=v;m.reconstruir();};
+    /* Un paso con azar: {s2, r, fin, cayo}. */
+    m.paso=function(s,a,r){const L=m.P[s][a];let u=r(),k=0;while(k<L.length-1&&u>=L[k].p){u-=L[k].p;k++;}
+      const x=L[k];return {s2:x.s2,r:x.r,fin:x.fin,cayo:tipo[s]!=='C'&&x.s2===inicio&&x.r===op.acantilado};};
+    return m;
+  }
+
+  /* ---------- Políticas: Float64Array de nS*4 probabilidades (pi[s*4+a]) ---------- */
+  function politicaAlAzar(m){const pi=new Float64Array(m.nS*4).fill(0.25);return pi;}
+  function politicaDe(m,acciones){const pi=new Float64Array(m.nS*4);for(let s=0;s<m.nS;s++)pi[s*4+(acciones[s]??0)]=1;return pi;}
+  function accionDe(pi,s){let k=0;for(let a=1;a<4;a++)if(pi[s*4+a]>pi[s*4+k]+1e-12)k=a;return k;}
+  function elegir(pi,s,r){let u=r();for(let a=0;a<3;a++){u-=pi[s*4+a];if(u<0)return a;}return 3;}
+  /* Política codiciosa respecto de Q (nS*4). empates: 'primero' (determinista) o 'repartir'. */
+  function codiciosa(m,Q,empates){const pi=new Float64Array(m.nS*4);
+    for(let s=0;s<m.nS;s++){let mx=-Infinity;for(let a=0;a<4;a++)mx=Math.max(mx,Q[s*4+a]);
+      const mejores=[];for(let a=0;a<4;a++)if(Q[s*4+a]>=mx-1e-9)mejores.push(a);
+      if(empates==='repartir')mejores.forEach(a=>pi[s*4+a]=1/mejores.length);else pi[s*4+mejores[0]]=1;}
+    return pi;}
+  function egreedy(m,Q,eps){const pi=codiciosa(m,Q);for(let i=0;i<pi.length;i++)pi[i]=pi[i]*(1-eps)+eps/4;return pi;}
+
+  /* ---------- Bellman ---------- */
+  function g_(m,o){return o&&o.gamma!==undefined?o.gamma:m.gamma;}
+  /* Q a partir de V: q(s,a) = Σ p·(r + γ·V(s')) */
+  function qDeV(m,V,gamma){const Q=new Float64Array(m.nS*4);
+    for(let s=0;s<m.nS;s++)for(let a=0;a<4;a++){let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));Q[s*4+a]=(m.esPared(s)||m.esTerminal(s))?0:q;}
+    return Q;}
+  /* Un barrido de evaluación (síncrono): V'(s) = Σ_a π(a|s) Σ p·(r + γ·V(s')). Devuelve {V, delta}. */
+  function barridoEval(m,pi,V,o){const gamma=g_(m,o),W=new Float64Array(m.nS);let delta=0;
+    for(const s of m.libres){let v=0;for(let a=0;a<4;a++){const w=pi[s*4+a];if(!w)continue;let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));v+=w*q;}
+      W[s]=v;delta=Math.max(delta,Math.abs(v-V[s]));}
+    return {V:W,delta};}
+  /* Un barrido de optimalidad: V'(s) = max_a Σ p·(r + γ·V(s')). */
+  function barridoValor(m,V,o){const gamma=g_(m,o),W=new Float64Array(m.nS);let delta=0;
+    for(const s of m.libres){let mx=-Infinity;for(let a=0;a<4;a++){let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));if(q>mx)mx=q;}
+      W[s]=mx;delta=Math.max(delta,Math.abs(mx-V[s]));}
+    return {V:W,delta};}
+  /* Evaluación de política hasta que el cambio máximo baje de tol. */
+  function evaluar(m,pi,o={}){let V=o.V0?Float64Array.from(o.V0):new Float64Array(m.nS),b=0,delta=Infinity;const tol=o.tol??1e-9,max=o.max??10000;
+    while(delta>tol&&b<max){const x=barridoEval(m,pi,V,o);V=x.V;delta=x.delta;b++;}
+    return {V,barridos:b,delta};}
+  function iterarValor(m,o={}){let V=new Float64Array(m.nS),b=0,delta=Infinity;const tol=o.tol??1e-9,max=o.max??10000;
+    while(delta>tol&&b<max){const x=barridoValor(m,V,o);V=x.V;delta=x.delta;b++;}
+    const Q=qDeV(m,V,g_(m,o));return {V,Q,pi:codiciosa(m,Q),barridos:b};}
+  function iterarPolitica(m,o={}){let pi=o.pi0?Float64Array.from(o.pi0):politicaAlAzar(m),vueltas=0,V,historia=[];
+    for(;vueltas<100;vueltas++){V=evaluar(m,pi,o).V;const nuevo=codiciosa(m,qDeV(m,V,g_(m,o)));historia.push({V,pi});
+      let igual=true;for(const s of m.libres)if(accionDe(nuevo,s)!==accionDe(pi,s)||pi[s*4+accionDe(pi,s)]<1){igual=false;break;}
+      pi=nuevo;if(igual)break;}
+    return {V,pi,vueltas:vueltas+1,historia};}
+
+  /* ---------- Experiencia ---------- */
+  /* Un episodio desde el inicio (o desde o.desde). elegir(s) -> acción. Devuelve estados, acciones, recompensas,
+     G (suma), Gd (suma descontada con γ), pasos y final: 'premio', 'trampa' o 'tope'. */
+  function episodio(m,elegirA,r,o={}){const S=[],A=[],R=[];let s=o.desde??m.inicio,fin=false,final='tope',G=0,Gd=0,d=1;const max=o.max??m.maxPasos;
+    for(let t=0;t<max&&!fin;t++){const a=elegirA(s);const x=m.paso(s,a,r);S.push(s);A.push(a);R.push(x.r);G+=x.r;Gd+=d*x.r;d*=m.gamma;s=x.s2;fin=x.fin;
+      if(fin)final=m.tipo[s]==='P'?'premio':'trampa';}
+    S.push(s);return {S,A,R,G,Gd,pasos:A.length,final};}
+  /* Retorno medio de una política (pi) en n episodios. */
+  function retornoMedio(m,pi,r,n=1000){let G=0,Gd=0,P=0,ex=0;for(let i=0;i<n;i++){const e=episodio(m,s=>elegir(pi,s,r),r);G+=e.G;Gd+=e.Gd;P+=e.pasos;if(e.final==='premio')ex++;}
+    return {G:G/n,Gd:Gd/n,pasos:P/n,exito:ex/n};}
+
+  /* ---------- Bandido multibrazo (cap. 01) ---------- */
+  const BANDIDO=[0.25,0.40,0.55,0.50,0.30];   // máquinas A-E: probabilidad de pagar 1 ficha
+  function bandido(probs,r){probs=probs||BANDIDO;let mejor=0;probs.forEach((p,i)=>{if(p>probs[mejor])mejor=i;});
+    return {k:probs.length,probs,mejor,tirar:a=>r()<probs[a]?1:0};}
+  /* Agente de bandido. metodo: 'egreedy' (ε, promedio de la muestra), 'optimista' (codicioso con Q inicial q0 y
+     paso constante alfa) o 'ucb' (cota superior de confianza con c). */
+  function agenteBandido(k,o={}){const met=o.metodo||'egreedy',q0=o.q0??0,r=o.r||rnd(42);
+    const Q=new Float64Array(k).fill(met==='optimista'?q0:0),N=new Float64Array(k);let t=0;
+    function arg(f){let mx=-Infinity,L=[];for(let a=0;a<k;a++){const v=f(a);if(v>mx+1e-12){mx=v;L=[a];}else if(Math.abs(v-mx)<=1e-12)L.push(a);}return L[entero(r,L.length)];}
+    /* epsilon, alfa y c se pueden cambiar en vivo (ag.epsilon = 0.2). exploro: si la última elección fue al azar. */
+    return {Q,N,metodo:met,epsilon:o.epsilon??0.1,alfa:o.alfa??0.1,c:o.c??2,exploro:false,
+      elegir(){t++;this.exploro=false;
+        if(met==='ucb'){for(let a=0;a<k;a++)if(N[a]===0)return a;const c=this.c;return arg(a=>Q[a]+c*Math.sqrt(Math.log(t)/N[a]));}
+        if(met==='egreedy'&&r()<this.epsilon){this.exploro=true;return entero(r,k);}
+        return arg(a=>Q[a]);},
+      aprender(a,R){N[a]++;Q[a]+=(met==='optimista'?this.alfa:1/N[a])*(R-Q[a]);}};}
+
+  /* ---------- CartPole (Barto, Sutton y Anderson, 1983; constantes de Gymnasium CartPole-v1) ---------- */
+  function cartpole(r){const g=9.8,mc=1.0,mp=0.1,mt=mc+mp,l=0.5,pml=mp*l,F=10,tau=0.02,thMax=12*2*Math.PI/360,xMax=2.4;
+    const e={x:0,v:0,th:0,w:0,t:0,fin:false,
+      reiniciar(){this.x=(r()-.5)*.1;this.v=(r()-.5)*.1;this.th=(r()-.5)*.1;this.w=(r()-.5)*.1;this.t=0;this.fin=false;return this.obs();},
+      obs(){return [this.x,this.v,this.th,this.w];},
+      /* a: 0 empuja a la izquierda, 1 a la derecha. Recompensa 1 por paso; termina si |θ|>12° o |x|>2,4; trunca a 500. */
+      paso(a){const f=a===1?F:-F,ct=Math.cos(this.th),st=Math.sin(this.th);
+        const tmp=(f+pml*this.w*this.w*st)/mt,ta=(g*st-ct*tmp)/(l*(4/3-mp*ct*ct/mt)),xa=tmp-pml*ta*ct/mt;
+        this.x+=tau*this.v;this.v+=tau*xa;this.th+=tau*this.w;this.w+=tau*ta;this.t++;
+        const termina=Math.abs(this.x)>xMax||Math.abs(this.th)>thMax,trunca=this.t>=500;this.fin=termina||trunca;
+        return {obs:this.obs(),r:1,termina,trunca};}};
+    e.reiniciar();return e;}
+
+  /* ---------- Dibujo ---------- */
+  function color(raiz,n){return getComputedStyle(raiz).getPropertyValue(n).trim();}
+  function rgb(c){if(!c)return [128,128,128];if(c[0]==='#'){if(c.length===4)c='#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3];return [1,3,5].map(i=>parseInt(c.substr(i,2),16));}
+    const m=c.match(/[\d.]+/g);return m?m.slice(0,3).map(Number):[128,128,128];}
+  function mezcla(a,b,t){const A=rgb(a),B=rgb(b);return 'rgb('+A.map((x,i)=>Math.round(x+(B[i]-x)*t)).join(',')+')';}
+  /* Prepara un canvas con devicePixelRatio. Alto = ancho * data-prop (o o.prop). Devuelve {c,w,h}. */
+  function lienzo(cv,prop){const w=Math.max(120,cv.clientWidth||cv.parentNode.clientWidth||300),p=prop??parseFloat(cv.dataset.prop||'0.6'),h=Math.round(w*p),k=window.devicePixelRatio||1;
+    cv.style.height=h+'px';cv.width=Math.round(w*k);cv.height=Math.round(h*k);const c=cv.getContext('2d');c.setTransform(k,0,0,k,0,0);return {c,w,h};}
+  function flecha(c,x,y,a,L,col,ancho){const dx=DC[a],dy=DF[a];c.strokeStyle=col;c.fillStyle=col;c.lineWidth=ancho||2;
+    const x0=x-dx*L*.45,y0=y-dy*L*.45,x1=x+dx*L*.45,y1=y+dy*L*.45;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1-dx*L*.18,y1-dy*L*.18);c.stroke();
+    const px=-dy,py=dx;c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-dx*L*.3+px*L*.2,y1-dy*L*.3+py*L*.2);c.lineTo(x1-dx*L*.3-px*L*.2,y1-dy*L*.3-py*L*.2);c.closePath();c.fill();}
+  /* Dibuja la cuadrícula. o: {raiz, V (mapa de calor), rango (|V| que satura el color), pi (flechas: probabilidades),
+     numeros (escribe V), ruta (lista de estados), agente (estado), resaltar (estado), Q (cuatro triángulos por casilla),
+     visitas (Float64Array: opacidad de exploración), prop}. Devuelve {lado, x0, y0, casilla(px,py) -> s o -1}. */
+  function dibujar(cv,m,o={}){const raiz=o.raiz||cv,C=n=>color(raiz,n),prop=o.prop??(m.filas/m.cols);
+    const {c,w,h}=lienzo(cv,prop),lado=Math.min((w-2)/m.cols,(h-2)/m.filas),x0=(w-lado*m.cols)/2,y0=(h-lado*m.filas)/2;
+    const card=C('--card'),azul=C('--c-red'),rojo=C('--warm'),ink=C('--ink'),muted=C('--muted'),good=C('--good'),line=C('--line');
+    c.clearRect(0,0,w,h);
+    let rango=o.rango;if(!rango&&(o.V||o.Q)){rango=1e-9;const src=o.V||o.Q;for(let i=0;i<src.length;i++)rango=Math.max(rango,Math.abs(src[i]));}
+    const tinte=v=>v>=0?mezcla(card,azul,Math.min(1,v/rango)*.85):mezcla(card,rojo,Math.min(1,-v/rango)*.85);
+    const fuente=Math.max(9,Math.min(14,lado*.24));
+    for(let s=0;s<m.nS;s++){const x=x0+m.col(s)*lado,y=y0+m.fila(s)*lado,t=m.tipo[s],cx=x+lado/2,cy=y+lado/2;
+      c.fillStyle=card;
+      if(t==='#'){c.fillStyle=mezcla(card,muted,.55);c.fillRect(x,y,lado,lado);
+        c.strokeStyle=mezcla(card,muted,.8);c.lineWidth=1;c.beginPath();for(let k=1;k<4;k++){c.moveTo(x+3,y+lado*k/4);c.lineTo(x+lado-3,y+lado*k/4);}c.stroke();continue;}
+      if(t==='P'){c.fillStyle=mezcla(card,good,.28);c.fillRect(x,y,lado,lado);}
+      else if(t==='T'||t==='C'){c.fillStyle=mezcla(card,rojo,.28);c.fillRect(x,y,lado,lado);}
+      else if(o.Q){const q=k=>o.Q[s*4+k];const P=[[cx,cy],[x,y],[x+lado,y],[x+lado,y+lado],[x,y+lado]];
+        const tri=[[1,2],[2,3],[3,4],[4,1]];for(let a=0;a<4;a++){c.fillStyle=tinte(q(a));c.beginPath();c.moveTo(cx,cy);c.lineTo(...P[tri[a][0]]);c.lineTo(...P[tri[a][1]]);c.closePath();c.fill();}
+        c.strokeStyle=line;c.lineWidth=.6;c.beginPath();c.moveTo(x,y);c.lineTo(x+lado,y+lado);c.moveTo(x+lado,y);c.lineTo(x,y+lado);c.stroke();}
+      else if(o.V){c.fillStyle=tinte(o.V[s]);c.fillRect(x,y,lado,lado);}
+      else c.fillRect(x,y,lado,lado);
+      if(o.visitas&&!m.esTerminal(s)){const vmax=Math.max(1,...o.visitas);c.fillStyle=C('--c-apl');c.globalAlpha=.45*Math.sqrt(o.visitas[s]/vmax);c.fillRect(x,y,lado,lado);c.globalAlpha=1;}
+      c.textAlign='center';c.textBaseline='middle';
+      if(t==='P'||t==='T'||t==='C'){c.fillStyle=t==='P'?good:rojo;c.font='700 '+Math.round(fuente*1.05)+'px '+C('--f-display');
+        const val=t==='P'?m.op.premio:t==='T'?m.op.trampa:m.op.acantilado;
+        c.fillText(t==='P'?'Premio':t==='T'?'Trampa':'',cx,cy-(lado>44?fuente*.55:0));if(lado>44||t==='C'){c.font='600 '+Math.round(fuente*.95)+'px '+C('--f-mono');c.fillText((val>0?'+':'')+nf(val,Number.isInteger(val)?0:1),cx,t==='C'?cy:cy+fuente*.65);}
+        continue;}
+      if(o.pi&&!o.Q){const ps=[0,1,2,3].map(a=>o.pi[s*4+a]),mx=Math.max(...ps);
+        for(let a=0;a<4;a++)if(ps[a]>0.01){const L=lado*(o.numeros?.42:.6)*(0.45+0.55*ps[a]/mx);flecha(c,cx,cy-(o.numeros?lado*.14:0),a,L,ink,ps[a]>=mx-1e-9?2.2:1.2);}}
+      if(o.numeros&&o.V){c.fillStyle=ink;c.font='600 '+Math.round(fuente*.95)+'px '+C('--f-mono');c.fillText(nf(o.V[s],1),cx,o.pi?y+lado*.78:cy);}
+      if(t==='S'&&!o.V&&!o.Q){c.fillStyle=muted;c.font='700 '+Math.round(fuente*.85)+'px '+C('--f-display');c.fillText('Inicio',cx,y+lado*.82);}
+    }
+    c.strokeStyle=line;c.lineWidth=1;for(let i=0;i<=m.cols;i++){c.beginPath();c.moveTo(x0+i*lado,y0);c.lineTo(x0+i*lado,y0+m.filas*lado);c.stroke();}
+    for(let j=0;j<=m.filas;j++){c.beginPath();c.moveTo(x0,y0+j*lado);c.lineTo(x0+m.cols*lado,y0+j*lado);c.stroke();}
+    const ini=m.inicio,xi=x0+m.col(ini)*lado,yi=y0+m.fila(ini)*lado;c.strokeStyle=C('--accent');c.setLineDash([4,3]);c.lineWidth=2;c.strokeRect(xi+2,yi+2,lado-4,lado-4);c.setLineDash([]);
+    if(o.resaltar!==undefined&&o.resaltar>=0){const xr=x0+m.col(o.resaltar)*lado,yr=y0+m.fila(o.resaltar)*lado;c.strokeStyle=C('--c-tra');c.lineWidth=3;c.strokeRect(xr+1.5,yr+1.5,lado-3,lado-3);}
+    if(o.ruta&&o.ruta.length>1){c.strokeStyle=C('--c-fis');c.lineWidth=Math.max(2,lado*.07);c.lineJoin='round';c.globalAlpha=.85;c.beginPath();
+      o.ruta.forEach((s,i)=>{const px=x0+(m.col(s)+.5)*lado,py=y0+(m.fila(s)+.5)*lado;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();c.globalAlpha=1;}
+    if(o.agente!==undefined&&o.agente>=0){const s=o.agente,px=x0+(m.col(s)+.5)*lado,py=y0+(m.fila(s)+.5)*lado,R=lado*.26;
+      c.fillStyle=C('--d-casa');c.strokeStyle=card;c.lineWidth=2;c.beginPath();c.arc(px,py,R,0,7);c.fill();c.stroke();
+      c.fillStyle=card;c.beginPath();c.arc(px-R*.38,py-R*.15,R*.16,0,7);c.arc(px+R*.38,py-R*.15,R*.16,0,7);c.fill();}
+    return {lado,x0,y0,casilla(px,py){const cc=Math.floor((px-x0)/lado),ff=Math.floor((py-y0)/lado);return (cc<0||ff<0||cc>=m.cols||ff>=m.filas)?-1:ff*m.cols+cc;}};
+  }
+  /* Curvas. series: [{y:[...], color:'--c-tra', nombre, punteada, tenue, ancho}]. o: {raiz, media (ventana de la
+     media móvil; la serie cruda se dibuja tenue), ymin, ymax, xmax, ejeX, ejeY, lineas:[{y, color, nombre}], prop}. */
+  function media(y,k){const out=new Array(y.length);let s=0;for(let i=0;i<y.length;i++){s+=y[i];if(i>=k)s-=y[i-k];out[i]=s/Math.min(i+1,k);}return out;}
+  function curva(cv,series,o={}){const raiz=o.raiz||cv,C=n=>color(raiz,n),{c,w,h}=lienzo(cv,o.prop);
+    const iz=46,de=10,ar=10,ab=26,W=w-iz-de,H=h-ar-ab;
+    let n=o.xmax||1,lo=o.ymin,hi=o.ymax;series.forEach(S=>{n=Math.max(n,S.y.length);});
+    if(lo===undefined||hi===undefined){let a=Infinity,b=-Infinity;series.forEach(S=>S.y.forEach(v=>{if(isFinite(v)){a=Math.min(a,v);b=Math.max(b,v);}}));(o.lineas||[]).forEach(L=>{a=Math.min(a,L.y);b=Math.max(b,L.y);});
+      if(!isFinite(a)){a=0;b=1;}if(a===b){a-=1;b+=1;}const pad=(b-a)*.06;if(lo===undefined)lo=a-pad;if(hi===undefined)hi=b+pad;}
+    const X=i=>iz+(n>1?i/(n-1):0)*W,Y=v=>ar+H-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*H;
+    c.clearRect(0,0,w,h);c.fillStyle=C('--card');c.fillRect(0,0,w,h);
+    c.strokeStyle=C('--grid');c.lineWidth=1;c.fillStyle=C('--muted');c.font='10px '+C('--f-mono');c.textAlign='right';c.textBaseline='middle';
+    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);c.beginPath();c.moveTo(iz,y);c.lineTo(iz+W,y);c.stroke();c.fillText(nf(v,o.decimales??(Math.abs(hi-lo)<0.5?2:Math.abs(hi-lo)<5?1:0)),iz-4,y);}
+    c.textAlign='center';c.textBaseline='top';for(let k=0;k<=4;k++){const i=Math.round((n-1)*k/4);if(k&&i===Math.round((n-1)*(k-1)/4))continue;const ul=n>1&&i===n-1;c.textAlign=ul?'right':'center';c.fillText(nf(i+(o.desde1?1:0)),ul?X(i)+de-1:X(i),ar+H+5);}
+    if(o.ejeX){c.textAlign='right';c.fillText(o.ejeX,iz+W,ar+H+15);}
+    if(o.ejeY){c.save();c.translate(10,ar+H/2);c.rotate(-Math.PI/2);c.textAlign='center';c.fillText(o.ejeY,0,0);c.restore();}
+    (o.lineas||[]).forEach(L=>{c.strokeStyle=C(L.color||'--muted');c.setLineDash([5,4]);c.lineWidth=1.4;c.beginPath();c.moveTo(iz,Y(L.y));c.lineTo(iz+W,Y(L.y));c.stroke();c.setLineDash([]);
+      if(L.nombre){c.fillStyle=C(L.color||'--muted');c.textAlign='right';c.textBaseline='bottom';c.fillText(L.nombre,iz+W-4,Y(L.y)-2);}});
+    const traza=(y,col,anch,alfa,punt)=>{if(!y.length)return;c.strokeStyle=col;c.lineWidth=anch;c.globalAlpha=alfa;c.setLineDash(punt?[5,4]:[]);c.beginPath();
+      y.forEach((v,i)=>{i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v));});c.stroke();c.globalAlpha=1;c.setLineDash([]);};
+    series.forEach(S=>{const col=C(S.color||'--accent');if(o.media&&S.y.length>1){if(o.crudo!==false&&!S.sinCrudo)traza(S.y,col,1,.22,false);traza(media(S.y,o.media),col,S.ancho||2.2,1,S.punteada);}else traza(S.y,col,S.ancho||2,S.tenue?.35:1,S.punteada);});
+    c.strokeStyle=C('--line');c.strokeRect(iz+.5,ar+.5,W,H);
+    return {X,Y};
+  }
+  /* Redibuja al cambiar el tema o el ancho. */
+  function tema(raiz,fn){let t;const re=()=>{clearTimeout(t);t=setTimeout(fn,60);};
+    if(window.ResizeObserver)new ResizeObserver(re).observe(raiz);
+    new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
+    if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);}
+  const quieto=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* Entrenar por tramos sin congelar la página: trabajo() hace una unidad (un episodio, un paso) y devuelve false
+     cuando ya no hay más; cada cuadro trabaja o.ms milisegundos (24 por defecto) y llama a o.cuadro(). */
+  function bucle(trabajo,o={}){const ms=o.ms??24;let vivo=false,id=0;
+    function cuadro(){if(!vivo)return;const t0=performance.now();let sigue=true;
+      do{sigue=trabajo()!==false;}while(sigue&&performance.now()-t0<ms&&!o.unoPorCuadro);
+      if(o.cuadro)o.cuadro();if(!sigue){vivo=false;if(o.fin)o.fin();return;}
+      id=o.pausa?setTimeout(cuadro,o.pausa):requestAnimationFrame(cuadro);}
+    return {iniciar(){if(vivo)return;vivo=true;cuadro();},parar(){vivo=false;cancelAnimationFrame(id);clearTimeout(id);},get corriendo(){return vivo;}};}
+
+  return {rnd,gauss,entero,barajar,nf,pct,ACC,FLECHA,MAPAS,DEF,cuadricula,
+    politicaAlAzar,politicaDe,accionDe,elegir,codiciosa,egreedy,qDeV,barridoEval,barridoValor,evaluar,iterarValor,iterarPolitica,
+    episodio,retornoMedio,BANDIDO,bandido,agenteBandido,cartpole,
+    color,rgb,mezcla,lienzo,flecha,dibujar,media,curva,tema,quieto,bucle};
+})();
+  const M=MundoRL,$=s=>document.querySelector(s),raiz=document.querySelector('[id="06-lab-1"]'),nf=M.nf;
+  const m=M.cuadricula('almacen');
+  const piOpt=M.iterarValor(m).pi,piAzar=M.politicaAlAzar(m);
+  let pol='azar',pi,real,V,s,t,eps,pasosTot,deltas,err,ult,r,lazo=null;
+  const alfa=()=>parseFloat($('#c6l1-a').value);
+  function reiniciar(){parar();pi=pol==='azar'?piAzar:piOpt;real=M.evaluar(m,pi).V;V=new Float64Array(m.nS);s=m.inicio;t=0;eps=0;pasosTot=0;deltas=[];err=[];ult=null;r=M.rnd(42);dibujar();}
+  function rms(){let q=0;for(const x of m.libres)q+=(V[x]-real[x])**2;return Math.sqrt(q/m.libres.length);}
+  /* Un paso de TD(0): V(S) ← V(S) + α·[R + γ·V(S′) − V(S)]. Si S′ es terminal, su valor es 0. */
+  function paso(){
+    const a=M.elegir(pi,s,r),x=m.paso(s,a,r),a_=alfa();
+    const vs=x.fin?0:V[x.s2],antes=V[s],obj=x.r+m.gamma*vs,d=obj-antes;
+    V[s]=antes+a_*d;
+    ult={s,a,s2:x.s2,r:x.r,vs,antes,obj,d,despues:V[s],fin:x.fin,a_};
+    deltas.push(d);if(deltas.length>40)deltas.shift();
+    t++;pasosTot++;s=x.s2;
+    if(x.fin||t>=m.maxPasos){eps++;err.push(rms());s=m.inicio;t=0;ult.finEp=true;}
+  }
+  function dibujarDeltas(){
+    const cv=$('#c6l1-d'),{c,w,h}=M.lienzo(cv),C=n=>M.color(raiz,n);
+    c.fillStyle=C('--card');c.fillRect(0,0,w,h);
+    const mx=Math.max(1,...deltas.map(Math.abs)),y0=h/2,bw=(w-20)/40;
+    c.strokeStyle=C('--line');c.beginPath();c.moveTo(10,y0);c.lineTo(w-10,y0);c.stroke();
+    deltas.forEach((d,i)=>{const hh=(Math.abs(d)/mx)*(h/2-14);c.fillStyle=d>=0?C('--good'):C('--warm');
+      c.fillRect(10+i*bw+1,d>=0?y0-hh:y0,Math.max(1,bw-2),hh);});
+    c.fillStyle=C('--muted');c.font='10px '+C('--f-mono');c.textAlign='left';c.textBaseline='top';
+    c.fillText('mejor de lo esperado (δ > 0)',12,3);c.textBaseline='bottom';c.fillText('peor de lo esperado (δ < 0)',12,h-3);
+    c.textAlign='right';c.fillText('máx |δ| = '+nf(mx,2),w-12,h-3);
+  }
+  function dibujar(){
+    M.dibujar($('#c6l1-c'),m,{raiz,V,numeros:true,rango:Math.max(1,m.op.premio),agente:s,resaltar:ult?ult.s:-1});
+    dibujarDeltas();
+    M.curva($('#c6l1-e'),[{y:err.length?err:[rms()],color:'--c-tra'}],{raiz,ymin:0,ejeX:'episodios',desde1:true});
+    $('#c6l1-tit').textContent='Valor estimado · episodio '+(eps+1)+', paso '+t;
+    const g=nf(m.gamma,2),pa=x=>x<0?'('+nf(x,2)+')':nf(x,2),DIR=['hacia arriba','a la derecha','hacia abajo','a la izquierda'];
+    if(!ult)$('#c6l1-ec').innerHTML='Todas las casillas empiezan en V = 0. Pulsa «Un paso»: el robot se mueve una casilla y corrige <b>en ese mismo momento</b> el valor de la casilla de la que salió.';
+    else{const u=ult,cl=u.d>=0?'c6l1-pos':'c6l1-neg';
+      $('#c6l1-ec').innerHTML='Desde '+m.nombre(u.s)+' intentó ir '+DIR[u.a]+' y quedó en '+m.nombre(u.s2)+(u.fin?' (fin del episodio, su valor cuenta 0)':'')+' con R = '+nf(u.r,2)+'.<br>'+
+        'Objetivo TD: R + γ·V('+m.nombre(u.s2)+') = '+nf(u.r,2)+' + '+g+' × '+pa(u.vs)+' = <b>'+nf(u.obj,2)+'</b><br>'+
+        'Error TD: δ = '+nf(u.obj,2)+' − '+pa(u.antes)+' = <b class="'+cl+'">'+(u.d>=0?'+':'')+nf(u.d,2)+'</b><br>'+
+        'V('+m.nombre(u.s)+') ← '+nf(u.antes,2)+' + '+nf(u.a_,2)+' × '+pa(u.d)+' = <b>'+nf(u.despues,2)+'</b>';}
+    $('#c6l1-out').innerHTML='<span class="big">'+nf(eps)+(eps===1?' episodio':' episodios')+' ('+nf(pasosTot)+' pasos) · error '+nf(rms(),3)+'</span><span>Error cuadrático medio frente al valor real. V(inicio) estimado = '+nf(V[m.inicio],2)+' (real '+nf(real[m.inicio],2)+'). La casilla con borde morado es la que se corrigió en el último paso.</span>';
+  }
+  function parar(){if(lazo){lazo.parar();lazo=null;}$('#c6l1-cam').textContent='Caminar';}
+  /* Un paso cada 320 ms para seguirlo con la vista. Con prefers-reduced-motion no hay animación: se usa «Un paso». */
+  function caminar(){if(lazo){parar();return;}if(M.quieto()){paso();dibujar();return;}$('#c6l1-cam').textContent='Pausa';
+    lazo=M.bucle(()=>{paso();return true;},{unoPorCuadro:true,pausa:320,cuadro:dibujar});lazo.iniciar();}
+  $('#c6l1-paso').addEventListener('click',()=>{parar();paso();dibujar();});
+  $('#c6l1-cam').addEventListener('click',caminar);
+  $('#c6l1-ep').addEventListener('click',()=>{parar();const e0=eps;let g=0;while(eps===e0&&g<1000){paso();g++;}dibujar();});
+  $('#c6l1-cien').addEventListener('click',()=>{parar();const e0=eps;let g=0;while(eps<e0+100&&g<200000){paso();g++;}dibujar();});
+  $('#c6l1-cero').addEventListener('click',reiniciar);
+  $('#c6l1-pol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    $('#c6l1-pol').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));pol=b.dataset.v;reiniciar();});
+  const ao=()=>{$('#c6l1-a-o').textContent=nf(alfa(),2);};$('#c6l1-a').addEventListener('input',ao);ao();
+  M.tema(raiz,dibujar);
+  reiniciar();
+})();
+</script>
+<script>
+(function(){
+/* MundoRL: biblioteca mínima común de los labs del curso «Aprendizaje por refuerzo» (sin dependencias, con semilla).
+   Plantilla: copia este bloque DENTRO de la IIFE de tu lab (el motor solo admite <script> en línea, sin src).
+   Uso típico:
+     const M=MundoRL, m=M.cuadricula('almacen');            // la cuadrícula de referencia del curso
+     const r=M.rnd(42);
+     const {V,pi}=M.iterarValor(m);                         // valores óptimos y política óptima
+     M.dibujar(canvas,m,{raiz,V,pi,numeros:true});          // mapa de calor de V y flechas de la política
+     const ep=M.episodio(m,s=>M.elegir(pi,s,r),r);          // un episodio: ep.G, ep.Gd, ep.pasos, ep.final
+   Acciones: 0 arriba, 1 derecha, 2 abajo, 3 izquierda (el orden de CliffWalking en Gymnasium).
+   Estados: s = fila*cols + columna (fila 0 arriba), como FrozenLake y CliffWalking. Nombre de casilla: 'A5' =
+   columna A (la primera de la izquierda), fila 5 contada desde arriba. */
+const MundoRL=(function(){
+  /* ---------- Azar con semilla (mulberry32) ---------- */
+  function rnd(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r());}
+  const entero=(r,n)=>Math.floor(r()*n);
+  function barajar(n,r){const a=Array.from({length:n},(_,i)=>i);for(let i=n-1;i>0;i--){const j=entero(r,i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+  /* ---------- Números en español: punto de miles, coma decimal ---------- */
+  const nf=(n,d=0)=>{if(!isFinite(n))return '—';const s=Math.abs(n).toFixed(d).split('.');s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (n<0&&Number(Math.abs(n).toFixed(d))!==0?'−':'')+s.join(',');};
+  const pct=(x,d=1)=>nf(100*x,d)+' %';
+
+  /* ---------- Cuadrículas ---------- */
+  const ACC=['arriba','derecha','abajo','izquierda'],FLECHA=['↑','→','↓','←'],DF=[-1,0,1,0],DC=[0,1,0,-1];
+  /* Caracteres: '.' piso, '#' pared (estantería), 'S' inicio, 'P' premio (termina), 'T' trampa (termina),
+     'C' acantilado (castigo y vuelta al inicio, no termina: CliffWalking). */
+  const MAPAS={
+    almacen:['.....P',
+             '.###.T',
+             '...T..',
+             '.#....',
+             '..S#..'],
+    acantilado:['............','............','............','SCCCCCCCCCCP'],
+    lago4:['S...','.T.T','...T','T..P']
+  };
+  /* Recompensas y dinámica por defecto de la cuadrícula de referencia. */
+  const DEF={paso:-0.1,premio:10,trampa:-10,acantilado:-100,resbalar:0.2,gamma:0.9,maxPasos:100};
+  const PRESET={
+    almacen:{},
+    acantilado:{paso:-1,premio:-1,resbalar:0,gamma:1,maxPasos:200},          // CliffWalking-v1 de Gymnasium
+    lago4:{paso:0,premio:1,trampa:0,resbalar:2/3,gamma:0.99,maxPasos:100}      // FrozenLake-v1 4x4, resbaloso
+  };
+  function cuadricula(mapa,o){
+    const clave=typeof mapa==='string'?mapa:null;
+    const filas=(clave?MAPAS[clave]:mapa).slice();
+    const op=Object.assign({},DEF,clave?PRESET[clave]:{},o||{});
+    const nF=filas.length,nC=filas[0].length,nS=nF*nC,tipo=[];
+    let inicio=0;
+    for(let f=0;f<nF;f++)for(let c=0;c<nC;c++){const t=filas[f][c]||'.';tipo.push(t);if(t==='S')inicio=f*nC+c;}
+    const m={mapa:filas,filas:nF,cols:nC,nS,nA:4,tipo,inicio,gamma:op.gamma,maxPasos:op.maxPasos,op,
+      esPared:s=>tipo[s]==='#',esTerminal:s=>tipo[s]==='P'||tipo[s]==='T',
+      fila:s=>Math.floor(s/nC),col:s=>s%nC,
+      nombre:s=>String.fromCharCode(65+s%nC)+(Math.floor(s/nC)+1)};
+    m.libres=[];for(let s=0;s<nS;s++)if(!m.esPared(s)&&!m.esTerminal(s))m.libres.push(s);
+    /* Adónde lleva moverse en la dirección d desde s (paredes y bordes: se queda). */
+    function mover(s,d){const f=m.fila(s)+DF[d],c=m.col(s)+DC[d];if(f<0||f>=nF||c<0||c>=nC)return s;const s2=f*nC+c;return tipo[s2]==='#'?s:s2;}
+    function resultado(s2){const t=tipo[s2];
+      if(t==='P')return {s2,r:op.premio,fin:true};
+      if(t==='T')return {s2,r:op.trampa,fin:true};
+      if(t==='C')return {s2:inicio,r:op.acantilado,fin:false,cayo:true};
+      return {s2,r:op.paso,fin:false};}
+    /* P[s][a]: lista de {p,s2,r,fin} (como env.unwrapped.P de Gymnasium). Con probabilidad 1−resbalar va adonde
+       quiere; con resbalar/2 se desvía a cada lado (nunca hacia atrás). */
+    m.reconstruir=function(){
+      m.P=[];
+      for(let s=0;s<nS;s++){const fila=[];
+        for(let a=0;a<4;a++){const lista=[];
+          if(m.esPared(s)||m.esTerminal(s)){fila.push([{p:1,s2:s,r:0,fin:true}]);continue;}
+          const q=op.resbalar,opciones=[[a,1-q],[(a+1)%4,q/2],[(a+3)%4,q/2]];
+          for(const [d,p] of opciones){if(p<=0)continue;const res=resultado(mover(s,d));
+            const ya=lista.find(x=>x.s2===res.s2&&x.r===res.r);if(ya)ya.p+=p;else lista.push(Object.assign({p},res));}
+          fila.push(lista);}
+        m.P.push(fila);}
+    };
+    m.reconstruir();
+    /* Cambia una casilla (para labs donde el lector arma la cuadrícula) o una opción, y recalcula P. */
+    m.poner=function(s,t){tipo[s]=t;if(t==='S'){for(let i=0;i<nS;i++)if(i!==s&&tipo[i]==='S')tipo[i]='.';inicio=s;m.inicio=s;}
+      m.libres=[];for(let i=0;i<nS;i++)if(!m.esPared(i)&&!m.esTerminal(i))m.libres.push(i);m.reconstruir();};
+    m.opcion=function(k,v){op[k]=v;if(k==='gamma')m.gamma=v;if(k==='maxPasos')m.maxPasos=v;m.reconstruir();};
+    /* Un paso con azar: {s2, r, fin, cayo}. */
+    m.paso=function(s,a,r){const L=m.P[s][a];let u=r(),k=0;while(k<L.length-1&&u>=L[k].p){u-=L[k].p;k++;}
+      const x=L[k];return {s2:x.s2,r:x.r,fin:x.fin,cayo:tipo[s]!=='C'&&x.s2===inicio&&x.r===op.acantilado};};
+    return m;
+  }
+
+  /* ---------- Políticas: Float64Array de nS*4 probabilidades (pi[s*4+a]) ---------- */
+  function politicaAlAzar(m){const pi=new Float64Array(m.nS*4).fill(0.25);return pi;}
+  function politicaDe(m,acciones){const pi=new Float64Array(m.nS*4);for(let s=0;s<m.nS;s++)pi[s*4+(acciones[s]??0)]=1;return pi;}
+  function accionDe(pi,s){let k=0;for(let a=1;a<4;a++)if(pi[s*4+a]>pi[s*4+k]+1e-12)k=a;return k;}
+  function elegir(pi,s,r){let u=r();for(let a=0;a<3;a++){u-=pi[s*4+a];if(u<0)return a;}return 3;}
+  /* Política codiciosa respecto de Q (nS*4). empates: 'primero' (determinista) o 'repartir'. */
+  function codiciosa(m,Q,empates){const pi=new Float64Array(m.nS*4);
+    for(let s=0;s<m.nS;s++){let mx=-Infinity;for(let a=0;a<4;a++)mx=Math.max(mx,Q[s*4+a]);
+      const mejores=[];for(let a=0;a<4;a++)if(Q[s*4+a]>=mx-1e-9)mejores.push(a);
+      if(empates==='repartir')mejores.forEach(a=>pi[s*4+a]=1/mejores.length);else pi[s*4+mejores[0]]=1;}
+    return pi;}
+  function egreedy(m,Q,eps){const pi=codiciosa(m,Q);for(let i=0;i<pi.length;i++)pi[i]=pi[i]*(1-eps)+eps/4;return pi;}
+
+  /* ---------- Bellman ---------- */
+  function g_(m,o){return o&&o.gamma!==undefined?o.gamma:m.gamma;}
+  /* Q a partir de V: q(s,a) = Σ p·(r + γ·V(s')) */
+  function qDeV(m,V,gamma){const Q=new Float64Array(m.nS*4);
+    for(let s=0;s<m.nS;s++)for(let a=0;a<4;a++){let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));Q[s*4+a]=(m.esPared(s)||m.esTerminal(s))?0:q;}
+    return Q;}
+  /* Un barrido de evaluación (síncrono): V'(s) = Σ_a π(a|s) Σ p·(r + γ·V(s')). Devuelve {V, delta}. */
+  function barridoEval(m,pi,V,o){const gamma=g_(m,o),W=new Float64Array(m.nS);let delta=0;
+    for(const s of m.libres){let v=0;for(let a=0;a<4;a++){const w=pi[s*4+a];if(!w)continue;let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));v+=w*q;}
+      W[s]=v;delta=Math.max(delta,Math.abs(v-V[s]));}
+    return {V:W,delta};}
+  /* Un barrido de optimalidad: V'(s) = max_a Σ p·(r + γ·V(s')). */
+  function barridoValor(m,V,o){const gamma=g_(m,o),W=new Float64Array(m.nS);let delta=0;
+    for(const s of m.libres){let mx=-Infinity;for(let a=0;a<4;a++){let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));if(q>mx)mx=q;}
+      W[s]=mx;delta=Math.max(delta,Math.abs(mx-V[s]));}
+    return {V:W,delta};}
+  /* Evaluación de política hasta que el cambio máximo baje de tol. */
+  function evaluar(m,pi,o={}){let V=o.V0?Float64Array.from(o.V0):new Float64Array(m.nS),b=0,delta=Infinity;const tol=o.tol??1e-9,max=o.max??10000;
+    while(delta>tol&&b<max){const x=barridoEval(m,pi,V,o);V=x.V;delta=x.delta;b++;}
+    return {V,barridos:b,delta};}
+  function iterarValor(m,o={}){let V=new Float64Array(m.nS),b=0,delta=Infinity;const tol=o.tol??1e-9,max=o.max??10000;
+    while(delta>tol&&b<max){const x=barridoValor(m,V,o);V=x.V;delta=x.delta;b++;}
+    const Q=qDeV(m,V,g_(m,o));return {V,Q,pi:codiciosa(m,Q),barridos:b};}
+  function iterarPolitica(m,o={}){let pi=o.pi0?Float64Array.from(o.pi0):politicaAlAzar(m),vueltas=0,V,historia=[];
+    for(;vueltas<100;vueltas++){V=evaluar(m,pi,o).V;const nuevo=codiciosa(m,qDeV(m,V,g_(m,o)));historia.push({V,pi});
+      let igual=true;for(const s of m.libres)if(accionDe(nuevo,s)!==accionDe(pi,s)||pi[s*4+accionDe(pi,s)]<1){igual=false;break;}
+      pi=nuevo;if(igual)break;}
+    return {V,pi,vueltas:vueltas+1,historia};}
+
+  /* ---------- Experiencia ---------- */
+  /* Un episodio desde el inicio (o desde o.desde). elegir(s) -> acción. Devuelve estados, acciones, recompensas,
+     G (suma), Gd (suma descontada con γ), pasos y final: 'premio', 'trampa' o 'tope'. */
+  function episodio(m,elegirA,r,o={}){const S=[],A=[],R=[];let s=o.desde??m.inicio,fin=false,final='tope',G=0,Gd=0,d=1;const max=o.max??m.maxPasos;
+    for(let t=0;t<max&&!fin;t++){const a=elegirA(s);const x=m.paso(s,a,r);S.push(s);A.push(a);R.push(x.r);G+=x.r;Gd+=d*x.r;d*=m.gamma;s=x.s2;fin=x.fin;
+      if(fin)final=m.tipo[s]==='P'?'premio':'trampa';}
+    S.push(s);return {S,A,R,G,Gd,pasos:A.length,final};}
+  /* Retorno medio de una política (pi) en n episodios. */
+  function retornoMedio(m,pi,r,n=1000){let G=0,Gd=0,P=0,ex=0;for(let i=0;i<n;i++){const e=episodio(m,s=>elegir(pi,s,r),r);G+=e.G;Gd+=e.Gd;P+=e.pasos;if(e.final==='premio')ex++;}
+    return {G:G/n,Gd:Gd/n,pasos:P/n,exito:ex/n};}
+
+  /* ---------- Bandido multibrazo (cap. 01) ---------- */
+  const BANDIDO=[0.25,0.40,0.55,0.50,0.30];   // máquinas A-E: probabilidad de pagar 1 ficha
+  function bandido(probs,r){probs=probs||BANDIDO;let mejor=0;probs.forEach((p,i)=>{if(p>probs[mejor])mejor=i;});
+    return {k:probs.length,probs,mejor,tirar:a=>r()<probs[a]?1:0};}
+  /* Agente de bandido. metodo: 'egreedy' (ε, promedio de la muestra), 'optimista' (codicioso con Q inicial q0 y
+     paso constante alfa) o 'ucb' (cota superior de confianza con c). */
+  function agenteBandido(k,o={}){const met=o.metodo||'egreedy',q0=o.q0??0,r=o.r||rnd(42);
+    const Q=new Float64Array(k).fill(met==='optimista'?q0:0),N=new Float64Array(k);let t=0;
+    function arg(f){let mx=-Infinity,L=[];for(let a=0;a<k;a++){const v=f(a);if(v>mx+1e-12){mx=v;L=[a];}else if(Math.abs(v-mx)<=1e-12)L.push(a);}return L[entero(r,L.length)];}
+    /* epsilon, alfa y c se pueden cambiar en vivo (ag.epsilon = 0.2). exploro: si la última elección fue al azar. */
+    return {Q,N,metodo:met,epsilon:o.epsilon??0.1,alfa:o.alfa??0.1,c:o.c??2,exploro:false,
+      elegir(){t++;this.exploro=false;
+        if(met==='ucb'){for(let a=0;a<k;a++)if(N[a]===0)return a;const c=this.c;return arg(a=>Q[a]+c*Math.sqrt(Math.log(t)/N[a]));}
+        if(met==='egreedy'&&r()<this.epsilon){this.exploro=true;return entero(r,k);}
+        return arg(a=>Q[a]);},
+      aprender(a,R){N[a]++;Q[a]+=(met==='optimista'?this.alfa:1/N[a])*(R-Q[a]);}};}
+
+  /* ---------- CartPole (Barto, Sutton y Anderson, 1983; constantes de Gymnasium CartPole-v1) ---------- */
+  function cartpole(r){const g=9.8,mc=1.0,mp=0.1,mt=mc+mp,l=0.5,pml=mp*l,F=10,tau=0.02,thMax=12*2*Math.PI/360,xMax=2.4;
+    const e={x:0,v:0,th:0,w:0,t:0,fin:false,
+      reiniciar(){this.x=(r()-.5)*.1;this.v=(r()-.5)*.1;this.th=(r()-.5)*.1;this.w=(r()-.5)*.1;this.t=0;this.fin=false;return this.obs();},
+      obs(){return [this.x,this.v,this.th,this.w];},
+      /* a: 0 empuja a la izquierda, 1 a la derecha. Recompensa 1 por paso; termina si |θ|>12° o |x|>2,4; trunca a 500. */
+      paso(a){const f=a===1?F:-F,ct=Math.cos(this.th),st=Math.sin(this.th);
+        const tmp=(f+pml*this.w*this.w*st)/mt,ta=(g*st-ct*tmp)/(l*(4/3-mp*ct*ct/mt)),xa=tmp-pml*ta*ct/mt;
+        this.x+=tau*this.v;this.v+=tau*xa;this.th+=tau*this.w;this.w+=tau*ta;this.t++;
+        const termina=Math.abs(this.x)>xMax||Math.abs(this.th)>thMax,trunca=this.t>=500;this.fin=termina||trunca;
+        return {obs:this.obs(),r:1,termina,trunca};}};
+    e.reiniciar();return e;}
+
+  /* ---------- Dibujo ---------- */
+  function color(raiz,n){return getComputedStyle(raiz).getPropertyValue(n).trim();}
+  function rgb(c){if(!c)return [128,128,128];if(c[0]==='#'){if(c.length===4)c='#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3];return [1,3,5].map(i=>parseInt(c.substr(i,2),16));}
+    const m=c.match(/[\d.]+/g);return m?m.slice(0,3).map(Number):[128,128,128];}
+  function mezcla(a,b,t){const A=rgb(a),B=rgb(b);return 'rgb('+A.map((x,i)=>Math.round(x+(B[i]-x)*t)).join(',')+')';}
+  /* Prepara un canvas con devicePixelRatio. Alto = ancho * data-prop (o o.prop). Devuelve {c,w,h}. */
+  function lienzo(cv,prop){const w=Math.max(120,cv.clientWidth||cv.parentNode.clientWidth||300),p=prop??parseFloat(cv.dataset.prop||'0.6'),h=Math.round(w*p),k=window.devicePixelRatio||1;
+    cv.style.height=h+'px';cv.width=Math.round(w*k);cv.height=Math.round(h*k);const c=cv.getContext('2d');c.setTransform(k,0,0,k,0,0);return {c,w,h};}
+  function flecha(c,x,y,a,L,col,ancho){const dx=DC[a],dy=DF[a];c.strokeStyle=col;c.fillStyle=col;c.lineWidth=ancho||2;
+    const x0=x-dx*L*.45,y0=y-dy*L*.45,x1=x+dx*L*.45,y1=y+dy*L*.45;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1-dx*L*.18,y1-dy*L*.18);c.stroke();
+    const px=-dy,py=dx;c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-dx*L*.3+px*L*.2,y1-dy*L*.3+py*L*.2);c.lineTo(x1-dx*L*.3-px*L*.2,y1-dy*L*.3-py*L*.2);c.closePath();c.fill();}
+  /* Dibuja la cuadrícula. o: {raiz, V (mapa de calor), rango (|V| que satura el color), pi (flechas: probabilidades),
+     numeros (escribe V), ruta (lista de estados), agente (estado), resaltar (estado), Q (cuatro triángulos por casilla),
+     visitas (Float64Array: opacidad de exploración), prop}. Devuelve {lado, x0, y0, casilla(px,py) -> s o -1}. */
+  function dibujar(cv,m,o={}){const raiz=o.raiz||cv,C=n=>color(raiz,n),prop=o.prop??(m.filas/m.cols);
+    const {c,w,h}=lienzo(cv,prop),lado=Math.min((w-2)/m.cols,(h-2)/m.filas),x0=(w-lado*m.cols)/2,y0=(h-lado*m.filas)/2;
+    const card=C('--card'),azul=C('--c-red'),rojo=C('--warm'),ink=C('--ink'),muted=C('--muted'),good=C('--good'),line=C('--line');
+    c.clearRect(0,0,w,h);
+    let rango=o.rango;if(!rango&&(o.V||o.Q)){rango=1e-9;const src=o.V||o.Q;for(let i=0;i<src.length;i++)rango=Math.max(rango,Math.abs(src[i]));}
+    const tinte=v=>v>=0?mezcla(card,azul,Math.min(1,v/rango)*.85):mezcla(card,rojo,Math.min(1,-v/rango)*.85);
+    const fuente=Math.max(9,Math.min(14,lado*.24));
+    for(let s=0;s<m.nS;s++){const x=x0+m.col(s)*lado,y=y0+m.fila(s)*lado,t=m.tipo[s],cx=x+lado/2,cy=y+lado/2;
+      c.fillStyle=card;
+      if(t==='#'){c.fillStyle=mezcla(card,muted,.55);c.fillRect(x,y,lado,lado);
+        c.strokeStyle=mezcla(card,muted,.8);c.lineWidth=1;c.beginPath();for(let k=1;k<4;k++){c.moveTo(x+3,y+lado*k/4);c.lineTo(x+lado-3,y+lado*k/4);}c.stroke();continue;}
+      if(t==='P'){c.fillStyle=mezcla(card,good,.28);c.fillRect(x,y,lado,lado);}
+      else if(t==='T'||t==='C'){c.fillStyle=mezcla(card,rojo,.28);c.fillRect(x,y,lado,lado);}
+      else if(o.Q){const q=k=>o.Q[s*4+k];const P=[[cx,cy],[x,y],[x+lado,y],[x+lado,y+lado],[x,y+lado]];
+        const tri=[[1,2],[2,3],[3,4],[4,1]];for(let a=0;a<4;a++){c.fillStyle=tinte(q(a));c.beginPath();c.moveTo(cx,cy);c.lineTo(...P[tri[a][0]]);c.lineTo(...P[tri[a][1]]);c.closePath();c.fill();}
+        c.strokeStyle=line;c.lineWidth=.6;c.beginPath();c.moveTo(x,y);c.lineTo(x+lado,y+lado);c.moveTo(x+lado,y);c.lineTo(x,y+lado);c.stroke();}
+      else if(o.V){c.fillStyle=tinte(o.V[s]);c.fillRect(x,y,lado,lado);}
+      else c.fillRect(x,y,lado,lado);
+      if(o.visitas&&!m.esTerminal(s)){const vmax=Math.max(1,...o.visitas);c.fillStyle=C('--c-apl');c.globalAlpha=.45*Math.sqrt(o.visitas[s]/vmax);c.fillRect(x,y,lado,lado);c.globalAlpha=1;}
+      c.textAlign='center';c.textBaseline='middle';
+      if(t==='P'||t==='T'||t==='C'){c.fillStyle=t==='P'?good:rojo;c.font='700 '+Math.round(fuente*1.05)+'px '+C('--f-display');
+        const val=t==='P'?m.op.premio:t==='T'?m.op.trampa:m.op.acantilado;
+        c.fillText(t==='P'?'Premio':t==='T'?'Trampa':'',cx,cy-(lado>44?fuente*.55:0));if(lado>44||t==='C'){c.font='600 '+Math.round(fuente*.95)+'px '+C('--f-mono');c.fillText((val>0?'+':'')+nf(val,Number.isInteger(val)?0:1),cx,t==='C'?cy:cy+fuente*.65);}
+        continue;}
+      if(o.pi&&!o.Q){const ps=[0,1,2,3].map(a=>o.pi[s*4+a]),mx=Math.max(...ps);
+        for(let a=0;a<4;a++)if(ps[a]>0.01){const L=lado*(o.numeros?.42:.6)*(0.45+0.55*ps[a]/mx);flecha(c,cx,cy-(o.numeros?lado*.14:0),a,L,ink,ps[a]>=mx-1e-9?2.2:1.2);}}
+      if(o.numeros&&o.V){c.fillStyle=ink;c.font='600 '+Math.round(fuente*.95)+'px '+C('--f-mono');c.fillText(nf(o.V[s],1),cx,o.pi?y+lado*.78:cy);}
+      if(t==='S'&&!o.V&&!o.Q){c.fillStyle=muted;c.font='700 '+Math.round(fuente*.85)+'px '+C('--f-display');c.fillText('Inicio',cx,y+lado*.82);}
+    }
+    c.strokeStyle=line;c.lineWidth=1;for(let i=0;i<=m.cols;i++){c.beginPath();c.moveTo(x0+i*lado,y0);c.lineTo(x0+i*lado,y0+m.filas*lado);c.stroke();}
+    for(let j=0;j<=m.filas;j++){c.beginPath();c.moveTo(x0,y0+j*lado);c.lineTo(x0+m.cols*lado,y0+j*lado);c.stroke();}
+    const ini=m.inicio,xi=x0+m.col(ini)*lado,yi=y0+m.fila(ini)*lado;c.strokeStyle=C('--accent');c.setLineDash([4,3]);c.lineWidth=2;c.strokeRect(xi+2,yi+2,lado-4,lado-4);c.setLineDash([]);
+    if(o.resaltar!==undefined&&o.resaltar>=0){const xr=x0+m.col(o.resaltar)*lado,yr=y0+m.fila(o.resaltar)*lado;c.strokeStyle=C('--c-tra');c.lineWidth=3;c.strokeRect(xr+1.5,yr+1.5,lado-3,lado-3);}
+    if(o.ruta&&o.ruta.length>1){c.strokeStyle=C('--c-fis');c.lineWidth=Math.max(2,lado*.07);c.lineJoin='round';c.globalAlpha=.85;c.beginPath();
+      o.ruta.forEach((s,i)=>{const px=x0+(m.col(s)+.5)*lado,py=y0+(m.fila(s)+.5)*lado;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();c.globalAlpha=1;}
+    if(o.agente!==undefined&&o.agente>=0){const s=o.agente,px=x0+(m.col(s)+.5)*lado,py=y0+(m.fila(s)+.5)*lado,R=lado*.26;
+      c.fillStyle=C('--d-casa');c.strokeStyle=card;c.lineWidth=2;c.beginPath();c.arc(px,py,R,0,7);c.fill();c.stroke();
+      c.fillStyle=card;c.beginPath();c.arc(px-R*.38,py-R*.15,R*.16,0,7);c.arc(px+R*.38,py-R*.15,R*.16,0,7);c.fill();}
+    return {lado,x0,y0,casilla(px,py){const cc=Math.floor((px-x0)/lado),ff=Math.floor((py-y0)/lado);return (cc<0||ff<0||cc>=m.cols||ff>=m.filas)?-1:ff*m.cols+cc;}};
+  }
+  /* Curvas. series: [{y:[...], color:'--c-tra', nombre, punteada, tenue, ancho}]. o: {raiz, media (ventana de la
+     media móvil; la serie cruda se dibuja tenue), ymin, ymax, xmax, ejeX, ejeY, lineas:[{y, color, nombre}], prop}. */
+  function media(y,k){const out=new Array(y.length);let s=0;for(let i=0;i<y.length;i++){s+=y[i];if(i>=k)s-=y[i-k];out[i]=s/Math.min(i+1,k);}return out;}
+  function curva(cv,series,o={}){const raiz=o.raiz||cv,C=n=>color(raiz,n),{c,w,h}=lienzo(cv,o.prop);
+    const iz=46,de=10,ar=10,ab=26,W=w-iz-de,H=h-ar-ab;
+    let n=o.xmax||1,lo=o.ymin,hi=o.ymax;series.forEach(S=>{n=Math.max(n,S.y.length);});
+    if(lo===undefined||hi===undefined){let a=Infinity,b=-Infinity;series.forEach(S=>S.y.forEach(v=>{if(isFinite(v)){a=Math.min(a,v);b=Math.max(b,v);}}));(o.lineas||[]).forEach(L=>{a=Math.min(a,L.y);b=Math.max(b,L.y);});
+      if(!isFinite(a)){a=0;b=1;}if(a===b){a-=1;b+=1;}const pad=(b-a)*.06;if(lo===undefined)lo=a-pad;if(hi===undefined)hi=b+pad;}
+    const X=i=>iz+(n>1?i/(n-1):0)*W,Y=v=>ar+H-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*H;
+    c.clearRect(0,0,w,h);c.fillStyle=C('--card');c.fillRect(0,0,w,h);
+    c.strokeStyle=C('--grid');c.lineWidth=1;c.fillStyle=C('--muted');c.font='10px '+C('--f-mono');c.textAlign='right';c.textBaseline='middle';
+    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);c.beginPath();c.moveTo(iz,y);c.lineTo(iz+W,y);c.stroke();c.fillText(nf(v,o.decimales??(Math.abs(hi-lo)<0.5?2:Math.abs(hi-lo)<5?1:0)),iz-4,y);}
+    c.textAlign='center';c.textBaseline='top';for(let k=0;k<=4;k++){const i=Math.round((n-1)*k/4);if(k&&i===Math.round((n-1)*(k-1)/4))continue;const ul=n>1&&i===n-1;c.textAlign=ul?'right':'center';c.fillText(nf(i+(o.desde1?1:0)),ul?X(i)+de-1:X(i),ar+H+5);}
+    if(o.ejeX){c.textAlign='right';c.fillText(o.ejeX,iz+W,ar+H+15);}
+    if(o.ejeY){c.save();c.translate(10,ar+H/2);c.rotate(-Math.PI/2);c.textAlign='center';c.fillText(o.ejeY,0,0);c.restore();}
+    (o.lineas||[]).forEach(L=>{c.strokeStyle=C(L.color||'--muted');c.setLineDash([5,4]);c.lineWidth=1.4;c.beginPath();c.moveTo(iz,Y(L.y));c.lineTo(iz+W,Y(L.y));c.stroke();c.setLineDash([]);
+      if(L.nombre){c.fillStyle=C(L.color||'--muted');c.textAlign='right';c.textBaseline='bottom';c.fillText(L.nombre,iz+W-4,Y(L.y)-2);}});
+    const traza=(y,col,anch,alfa,punt)=>{if(!y.length)return;c.strokeStyle=col;c.lineWidth=anch;c.globalAlpha=alfa;c.setLineDash(punt?[5,4]:[]);c.beginPath();
+      y.forEach((v,i)=>{i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v));});c.stroke();c.globalAlpha=1;c.setLineDash([]);};
+    series.forEach(S=>{const col=C(S.color||'--accent');if(o.media&&S.y.length>1){if(o.crudo!==false&&!S.sinCrudo)traza(S.y,col,1,.22,false);traza(media(S.y,o.media),col,S.ancho||2.2,1,S.punteada);}else traza(S.y,col,S.ancho||2,S.tenue?.35:1,S.punteada);});
+    c.strokeStyle=C('--line');c.strokeRect(iz+.5,ar+.5,W,H);
+    return {X,Y};
+  }
+  /* Redibuja al cambiar el tema o el ancho. */
+  function tema(raiz,fn){let t;const re=()=>{clearTimeout(t);t=setTimeout(fn,60);};
+    if(window.ResizeObserver)new ResizeObserver(re).observe(raiz);
+    new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
+    if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);}
+  const quieto=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* Entrenar por tramos sin congelar la página: trabajo() hace una unidad (un episodio, un paso) y devuelve false
+     cuando ya no hay más; cada cuadro trabaja o.ms milisegundos (24 por defecto) y llama a o.cuadro(). */
+  function bucle(trabajo,o={}){const ms=o.ms??24;let vivo=false,id=0;
+    function cuadro(){if(!vivo)return;const t0=performance.now();let sigue=true;
+      do{sigue=trabajo()!==false;}while(sigue&&performance.now()-t0<ms&&!o.unoPorCuadro);
+      if(o.cuadro)o.cuadro();if(!sigue){vivo=false;if(o.fin)o.fin();return;}
+      id=o.pausa?setTimeout(cuadro,o.pausa):requestAnimationFrame(cuadro);}
+    return {iniciar(){if(vivo)return;vivo=true;cuadro();},parar(){vivo=false;cancelAnimationFrame(id);clearTimeout(id);},get corriendo(){return vivo;}};}
+
+  return {rnd,gauss,entero,barajar,nf,pct,ACC,FLECHA,MAPAS,DEF,cuadricula,
+    politicaAlAzar,politicaDe,accionDe,elegir,codiciosa,egreedy,qDeV,barridoEval,barridoValor,evaluar,iterarValor,iterarPolitica,
+    episodio,retornoMedio,BANDIDO,bandido,agenteBandido,cartpole,
+    color,rgb,mezcla,lienzo,flecha,dibujar,media,curva,tema,quieto,bucle};
+})();
+  const M=MundoRL,$=s=>document.querySelector(s),raiz=document.querySelector('[id="06-lab-2"]'),nf=M.nf;
+  const NS=[1,2,4,8,16];
+  const ALM=M.cuadricula('almacen'),ALM_PI=M.politicaAlAzar(ALM),ALM_V=M.evaluar(ALM,ALM_PI).V;
+  /* Cada entorno: estados a medir, valor real, valor inicial, γ, corridas, episodios y un generador de episodios. */
+  const ENT={
+    caminata:{nombre:'la caminata',corridas:100,episodios:100,gamma:1,v0:0.5,estados:[1,2,3,4,5],real:[0,1/6,2/6,3/6,4/6,5/6,0],nS:7,
+      episodio(r){const S=[3],R=[];let s=3;while(s!==0&&s!==6){s+=r()<0.5?-1:1;S.push(s);R.push(s===6?1:0);}return {S,R,termina:true};}},
+    almacen:{nombre:'el almacén',corridas:30,episodios:300,gamma:ALM.gamma,v0:0,estados:ALM.libres,real:ALM_V,nS:ALM.nS,
+      episodio(r){const e=M.episodio(ALM,s=>M.elegir(ALM_PI,s,r),r);return {S:e.S,R:e.R,termina:e.final!=='tope'};}}
+  };
+  let ent='caminata',lazo=null,corrida,sumTD,sumMC,sq2TD,sq2MC,unaTD,unaMC;
+  const val=id=>parseFloat($('#c6l2-'+id).value),nPasos=()=>NS[parseInt($('#c6l2-n').value,10)];
+  function rms(V,E){let q=0;for(const s of E.estados)q+=(V[s]-E.real[s])**2;return Math.sqrt(q/E.estados.length);}
+  /* TD de n pasos sobre un episodio ya jugado (la política no depende de V, así que es lo mismo que hacerlo en línea). */
+  function td(V,ep,E,a,n){const T=ep.R.length,g=E.gamma;
+    for(let tau=0;tau<T;tau++){let G=0,d=1;const fin=Math.min(tau+n,T);for(let i=tau;i<fin;i++){G+=d*ep.R[i];d*=g;}
+      if(tau+n<T||(!ep.termina&&tau+n>=T))G+=d*V[ep.S[Math.min(tau+n,T)]];
+      const s=ep.S[tau];V[s]+=a*(G-V[s]);}}
+  /* Monte Carlo con α constante (toda visita): se actualiza al terminar el episodio con el retorno real. */
+  function mc(V,ep,E,a){let G=0;for(let t=ep.R.length-1;t>=0;t--){G=ep.R[t]+E.gamma*G;const s=ep.S[t];V[s]+=a*(G-V[s]);}}
+  function reiniciar(){parar();const E=ENT[ent];corrida=0;sumTD=new Float64Array(E.episodios+1);sumMC=new Float64Array(E.episodios+1);sq2TD=0;sq2MC=0;unaTD=[];unaMC=[];dibujar();}
+  function unaCorrida(){const E=ENT[ent],r=M.rnd(1000+corrida),aT=val('at'),aM=val('am'),n=nPasos();
+    const VT=new Float64Array(E.nS),VM=new Float64Array(E.nS);for(const s of E.estados){VT[s]=E.v0;VM[s]=E.v0;}
+    const cT=[rms(VT,E)],cM=[rms(VM,E)];
+    for(let k=0;k<E.episodios;k++){const ep=E.episodio(r);td(VT,ep,E,aT,n);mc(VM,ep,E,aM);cT.push(rms(VT,E));cM.push(rms(VM,E));}
+    for(let k=0;k<=E.episodios;k++){sumTD[k]+=cT[k];sumMC[k]+=cM[k];}
+    sq2TD+=cT[E.episodios]**2;sq2MC+=cM[E.episodios]**2;
+    if(corrida===0){unaTD=cT;unaMC=cM;}corrida++;}
+  function dibujarMundo(){const cv=$('#c6l2-m'),E=ENT[ent];
+    if(ent==='almacen'){M.dibujar(cv,ALM,{raiz,V:ALM_V,numeros:true,rango:Math.max(1,ALM.op.premio),prop:Math.min(ALM.filas/ALM.cols,(cv.clientWidth<500?0.75:0.42))});return;}
+    cv.dataset.prop='0.16';const {c,w,h}=M.lienzo(cv),C=n=>M.color(raiz,n);c.fillStyle=C('--card');c.fillRect(0,0,w,h);
+    const k=7,lado=Math.min((w-20)/k,h-26),x0=(w-lado*k)/2,y=6;c.textAlign='center';c.textBaseline='middle';
+    for(let i=0;i<k;i++){const x=x0+i*lado,term=i===0||i===6;c.fillStyle=term?M.mezcla(C('--card'),i===6?C('--good'):C('--muted'),.3):C('--card');c.fillRect(x+2,y,lado-4,lado);
+      c.strokeStyle=C('--line');c.strokeRect(x+2,y,lado-4,lado);c.fillStyle=C('--ink');c.font='600 '+Math.round(Math.min(14,lado*.3))+'px '+C('--f-display');
+      c.fillText(term?(i===6?'+1':'0'):'ABCDE'[i-1],x+lado/2,y+lado/2);
+      if(!term){c.fillStyle=C('--muted');c.font=Math.round(Math.min(11,lado*.22))+'px '+C('--f-mono');c.fillText(nf(E.real[i],2),x+lado/2,y+lado+10);}}
+    c.strokeStyle=C('--accent');c.setLineDash([4,3]);c.lineWidth=2;c.strokeRect(x0+3*lado+4,y+2,lado-8,lado-4);c.setLineDash([]);c.lineWidth=1;}
+  function dibujar(){const E=ENT[ent];dibujarMundo();
+    const pT=corrida?Array.from(sumTD,x=>x/corrida):[],pM=corrida?Array.from(sumMC,x=>x/corrida):[];
+    M.curva($('#c6l2-c'),[{y:unaTD,color:'--c-tra',ancho:1,tenue:true},{y:unaMC,color:'--c-apl',ancho:1,tenue:true},{y:pT,color:'--c-tra',ancho:2.6},{y:pM,color:'--c-apl',ancho:2.6}],{raiz,ymin:0,xmax:E.episodios+1,ejeX:'episodios'});
+    const n=nPasos();
+    $('#c6l2-tit').textContent='Error cuadrático medio frente al valor real · '+corrida+' de '+E.corridas+' corridas';
+    if(!corrida){$('#c6l2-out').innerHTML='<span class="big">0 corridas</span><span>Pulsa «Correr el experimento»: TD'+(n>1?' de '+n+' pasos':'(0)')+' y Monte Carlo aprenden con los mismos episodios en '+E.corridas+' corridas independientes de '+E.episodios+' episodios en '+E.nombre+'.</span>';return;}
+    const fin=E.episodios,sd=(s2,s)=>Math.sqrt(Math.max(0,s2/corrida-(s/corrida)**2)),q=Math.round(fin/10);
+    $('#c6l2-out').innerHTML='<span class="big">TD '+nf(pT[fin],3)+' · Monte Carlo '+nf(pM[fin],3)+'</span><span>Error tras '+fin+' episodios, promedio de '+corrida+' corridas: TD'+(n>1?' de '+n+' pasos':'(0)')+' con α = '+nf(val('at'),2)+' tiene un error de '+nf(pT[fin],3)+' (de corrida a corrida varía ± '+nf(sd(sq2TD,sumTD[fin]),3)+'); Monte Carlo con α = '+nf(val('am'),2)+', '+nf(pM[fin],3)+' (± '+nf(sd(sq2MC,sumMC[fin]),3)+'). A los '+q+' episodios: TD '+nf(pT[q],3)+', Monte Carlo '+nf(pM[q],3)+'.</span>';
+  }
+  function parar(){if(lazo){lazo.parar();lazo=null;}$('#c6l2-go').textContent='Correr el experimento';}
+  /* Una corrida completa por unidad de trabajo; con prefers-reduced-motion, todas de una vez. */
+  function correr(){if(lazo){parar();return;}const E=ENT[ent];if(corrida>=E.corridas)reiniciar();
+    if(M.quieto()){while(corrida<E.corridas)unaCorrida();dibujar();return;}
+    $('#c6l2-go').textContent='Pausa';
+    lazo=M.bucle(()=>{unaCorrida();return corrida<E.corridas;},{cuadro:dibujar,fin:()=>{lazo=null;parar();}});lazo.iniciar();}
+  $('#c6l2-go').addEventListener('click',correr);
+  $('#c6l2-ent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    $('#c6l2-ent').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));ent=b.dataset.v;reiniciar();});
+  [['at',v=>nf(v,2)],['am',v=>nf(v,2)],['n',()=>{const n=nPasos();return n===1?'1, TD(0)':String(n);}]].forEach(([id,f])=>{const el=$('#c6l2-'+id),o=$('#c6l2-'+id+'-o');
+    const u=()=>{o.textContent=f(parseFloat(el.value));};el.addEventListener('input',()=>{u();reiniciar();});u();});
+  M.tema(raiz,dibujar);
+  reiniciar();
+})();
+</script>
+<script>
+(function(){
+/* MundoRL: biblioteca mínima común de los labs del curso «Aprendizaje por refuerzo» (sin dependencias, con semilla).
+   Plantilla: copia este bloque DENTRO de la IIFE de tu lab (el motor solo admite <script> en línea, sin src).
+   Uso típico:
+     const M=MundoRL, m=M.cuadricula('almacen');            // la cuadrícula de referencia del curso
+     const r=M.rnd(42);
+     const {V,pi}=M.iterarValor(m);                         // valores óptimos y política óptima
+     M.dibujar(canvas,m,{raiz,V,pi,numeros:true});          // mapa de calor de V y flechas de la política
+     const ep=M.episodio(m,s=>M.elegir(pi,s,r),r);          // un episodio: ep.G, ep.Gd, ep.pasos, ep.final
+   Acciones: 0 arriba, 1 derecha, 2 abajo, 3 izquierda (el orden de CliffWalking en Gymnasium).
+   Estados: s = fila*cols + columna (fila 0 arriba), como FrozenLake y CliffWalking. Nombre de casilla: 'A5' =
+   columna A (la primera de la izquierda), fila 5 contada desde arriba. */
+const MundoRL=(function(){
+  /* ---------- Azar con semilla (mulberry32) ---------- */
+  function rnd(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r());}
+  const entero=(r,n)=>Math.floor(r()*n);
+  function barajar(n,r){const a=Array.from({length:n},(_,i)=>i);for(let i=n-1;i>0;i--){const j=entero(r,i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+  /* ---------- Números en español: punto de miles, coma decimal ---------- */
+  const nf=(n,d=0)=>{if(!isFinite(n))return '—';const s=Math.abs(n).toFixed(d).split('.');s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (n<0&&Number(Math.abs(n).toFixed(d))!==0?'−':'')+s.join(',');};
+  const pct=(x,d=1)=>nf(100*x,d)+' %';
+
+  /* ---------- Cuadrículas ---------- */
+  const ACC=['arriba','derecha','abajo','izquierda'],FLECHA=['↑','→','↓','←'],DF=[-1,0,1,0],DC=[0,1,0,-1];
+  /* Caracteres: '.' piso, '#' pared (estantería), 'S' inicio, 'P' premio (termina), 'T' trampa (termina),
+     'C' acantilado (castigo y vuelta al inicio, no termina: CliffWalking). */
+  const MAPAS={
+    almacen:['.....P',
+             '.###.T',
+             '...T..',
+             '.#....',
+             '..S#..'],
+    acantilado:['............','............','............','SCCCCCCCCCCP'],
+    lago4:['S...','.T.T','...T','T..P']
+  };
+  /* Recompensas y dinámica por defecto de la cuadrícula de referencia. */
+  const DEF={paso:-0.1,premio:10,trampa:-10,acantilado:-100,resbalar:0.2,gamma:0.9,maxPasos:100};
+  const PRESET={
+    almacen:{},
+    acantilado:{paso:-1,premio:-1,resbalar:0,gamma:1,maxPasos:200},          // CliffWalking-v1 de Gymnasium
+    lago4:{paso:0,premio:1,trampa:0,resbalar:2/3,gamma:0.99,maxPasos:100}      // FrozenLake-v1 4x4, resbaloso
+  };
+  function cuadricula(mapa,o){
+    const clave=typeof mapa==='string'?mapa:null;
+    const filas=(clave?MAPAS[clave]:mapa).slice();
+    const op=Object.assign({},DEF,clave?PRESET[clave]:{},o||{});
+    const nF=filas.length,nC=filas[0].length,nS=nF*nC,tipo=[];
+    let inicio=0;
+    for(let f=0;f<nF;f++)for(let c=0;c<nC;c++){const t=filas[f][c]||'.';tipo.push(t);if(t==='S')inicio=f*nC+c;}
+    const m={mapa:filas,filas:nF,cols:nC,nS,nA:4,tipo,inicio,gamma:op.gamma,maxPasos:op.maxPasos,op,
+      esPared:s=>tipo[s]==='#',esTerminal:s=>tipo[s]==='P'||tipo[s]==='T',
+      fila:s=>Math.floor(s/nC),col:s=>s%nC,
+      nombre:s=>String.fromCharCode(65+s%nC)+(Math.floor(s/nC)+1)};
+    m.libres=[];for(let s=0;s<nS;s++)if(!m.esPared(s)&&!m.esTerminal(s))m.libres.push(s);
+    /* Adónde lleva moverse en la dirección d desde s (paredes y bordes: se queda). */
+    function mover(s,d){const f=m.fila(s)+DF[d],c=m.col(s)+DC[d];if(f<0||f>=nF||c<0||c>=nC)return s;const s2=f*nC+c;return tipo[s2]==='#'?s:s2;}
+    function resultado(s2){const t=tipo[s2];
+      if(t==='P')return {s2,r:op.premio,fin:true};
+      if(t==='T')return {s2,r:op.trampa,fin:true};
+      if(t==='C')return {s2:inicio,r:op.acantilado,fin:false,cayo:true};
+      return {s2,r:op.paso,fin:false};}
+    /* P[s][a]: lista de {p,s2,r,fin} (como env.unwrapped.P de Gymnasium). Con probabilidad 1−resbalar va adonde
+       quiere; con resbalar/2 se desvía a cada lado (nunca hacia atrás). */
+    m.reconstruir=function(){
+      m.P=[];
+      for(let s=0;s<nS;s++){const fila=[];
+        for(let a=0;a<4;a++){const lista=[];
+          if(m.esPared(s)||m.esTerminal(s)){fila.push([{p:1,s2:s,r:0,fin:true}]);continue;}
+          const q=op.resbalar,opciones=[[a,1-q],[(a+1)%4,q/2],[(a+3)%4,q/2]];
+          for(const [d,p] of opciones){if(p<=0)continue;const res=resultado(mover(s,d));
+            const ya=lista.find(x=>x.s2===res.s2&&x.r===res.r);if(ya)ya.p+=p;else lista.push(Object.assign({p},res));}
+          fila.push(lista);}
+        m.P.push(fila);}
+    };
+    m.reconstruir();
+    /* Cambia una casilla (para labs donde el lector arma la cuadrícula) o una opción, y recalcula P. */
+    m.poner=function(s,t){tipo[s]=t;if(t==='S'){for(let i=0;i<nS;i++)if(i!==s&&tipo[i]==='S')tipo[i]='.';inicio=s;m.inicio=s;}
+      m.libres=[];for(let i=0;i<nS;i++)if(!m.esPared(i)&&!m.esTerminal(i))m.libres.push(i);m.reconstruir();};
+    m.opcion=function(k,v){op[k]=v;if(k==='gamma')m.gamma=v;if(k==='maxPasos')m.maxPasos=v;m.reconstruir();};
+    /* Un paso con azar: {s2, r, fin, cayo}. */
+    m.paso=function(s,a,r){const L=m.P[s][a];let u=r(),k=0;while(k<L.length-1&&u>=L[k].p){u-=L[k].p;k++;}
+      const x=L[k];return {s2:x.s2,r:x.r,fin:x.fin,cayo:tipo[s]!=='C'&&x.s2===inicio&&x.r===op.acantilado};};
+    return m;
+  }
+
+  /* ---------- Políticas: Float64Array de nS*4 probabilidades (pi[s*4+a]) ---------- */
+  function politicaAlAzar(m){const pi=new Float64Array(m.nS*4).fill(0.25);return pi;}
+  function politicaDe(m,acciones){const pi=new Float64Array(m.nS*4);for(let s=0;s<m.nS;s++)pi[s*4+(acciones[s]??0)]=1;return pi;}
+  function accionDe(pi,s){let k=0;for(let a=1;a<4;a++)if(pi[s*4+a]>pi[s*4+k]+1e-12)k=a;return k;}
+  function elegir(pi,s,r){let u=r();for(let a=0;a<3;a++){u-=pi[s*4+a];if(u<0)return a;}return 3;}
+  /* Política codiciosa respecto de Q (nS*4). empates: 'primero' (determinista) o 'repartir'. */
+  function codiciosa(m,Q,empates){const pi=new Float64Array(m.nS*4);
+    for(let s=0;s<m.nS;s++){let mx=-Infinity;for(let a=0;a<4;a++)mx=Math.max(mx,Q[s*4+a]);
+      const mejores=[];for(let a=0;a<4;a++)if(Q[s*4+a]>=mx-1e-9)mejores.push(a);
+      if(empates==='repartir')mejores.forEach(a=>pi[s*4+a]=1/mejores.length);else pi[s*4+mejores[0]]=1;}
+    return pi;}
+  function egreedy(m,Q,eps){const pi=codiciosa(m,Q);for(let i=0;i<pi.length;i++)pi[i]=pi[i]*(1-eps)+eps/4;return pi;}
+
+  /* ---------- Bellman ---------- */
+  function g_(m,o){return o&&o.gamma!==undefined?o.gamma:m.gamma;}
+  /* Q a partir de V: q(s,a) = Σ p·(r + γ·V(s')) */
+  function qDeV(m,V,gamma){const Q=new Float64Array(m.nS*4);
+    for(let s=0;s<m.nS;s++)for(let a=0;a<4;a++){let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));Q[s*4+a]=(m.esPared(s)||m.esTerminal(s))?0:q;}
+    return Q;}
+  /* Un barrido de evaluación (síncrono): V'(s) = Σ_a π(a|s) Σ p·(r + γ·V(s')). Devuelve {V, delta}. */
+  function barridoEval(m,pi,V,o){const gamma=g_(m,o),W=new Float64Array(m.nS);let delta=0;
+    for(const s of m.libres){let v=0;for(let a=0;a<4;a++){const w=pi[s*4+a];if(!w)continue;let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));v+=w*q;}
+      W[s]=v;delta=Math.max(delta,Math.abs(v-V[s]));}
+    return {V:W,delta};}
+  /* Un barrido de optimalidad: V'(s) = max_a Σ p·(r + γ·V(s')). */
+  function barridoValor(m,V,o){const gamma=g_(m,o),W=new Float64Array(m.nS);let delta=0;
+    for(const s of m.libres){let mx=-Infinity;for(let a=0;a<4;a++){let q=0;for(const t of m.P[s][a])q+=t.p*(t.r+(t.fin?0:gamma*V[t.s2]));if(q>mx)mx=q;}
+      W[s]=mx;delta=Math.max(delta,Math.abs(mx-V[s]));}
+    return {V:W,delta};}
+  /* Evaluación de política hasta que el cambio máximo baje de tol. */
+  function evaluar(m,pi,o={}){let V=o.V0?Float64Array.from(o.V0):new Float64Array(m.nS),b=0,delta=Infinity;const tol=o.tol??1e-9,max=o.max??10000;
+    while(delta>tol&&b<max){const x=barridoEval(m,pi,V,o);V=x.V;delta=x.delta;b++;}
+    return {V,barridos:b,delta};}
+  function iterarValor(m,o={}){let V=new Float64Array(m.nS),b=0,delta=Infinity;const tol=o.tol??1e-9,max=o.max??10000;
+    while(delta>tol&&b<max){const x=barridoValor(m,V,o);V=x.V;delta=x.delta;b++;}
+    const Q=qDeV(m,V,g_(m,o));return {V,Q,pi:codiciosa(m,Q),barridos:b};}
+  function iterarPolitica(m,o={}){let pi=o.pi0?Float64Array.from(o.pi0):politicaAlAzar(m),vueltas=0,V,historia=[];
+    for(;vueltas<100;vueltas++){V=evaluar(m,pi,o).V;const nuevo=codiciosa(m,qDeV(m,V,g_(m,o)));historia.push({V,pi});
+      let igual=true;for(const s of m.libres)if(accionDe(nuevo,s)!==accionDe(pi,s)||pi[s*4+accionDe(pi,s)]<1){igual=false;break;}
+      pi=nuevo;if(igual)break;}
+    return {V,pi,vueltas:vueltas+1,historia};}
+
+  /* ---------- Experiencia ---------- */
+  /* Un episodio desde el inicio (o desde o.desde). elegir(s) -> acción. Devuelve estados, acciones, recompensas,
+     G (suma), Gd (suma descontada con γ), pasos y final: 'premio', 'trampa' o 'tope'. */
+  function episodio(m,elegirA,r,o={}){const S=[],A=[],R=[];let s=o.desde??m.inicio,fin=false,final='tope',G=0,Gd=0,d=1;const max=o.max??m.maxPasos;
+    for(let t=0;t<max&&!fin;t++){const a=elegirA(s);const x=m.paso(s,a,r);S.push(s);A.push(a);R.push(x.r);G+=x.r;Gd+=d*x.r;d*=m.gamma;s=x.s2;fin=x.fin;
+      if(fin)final=m.tipo[s]==='P'?'premio':'trampa';}
+    S.push(s);return {S,A,R,G,Gd,pasos:A.length,final};}
+  /* Retorno medio de una política (pi) en n episodios. */
+  function retornoMedio(m,pi,r,n=1000){let G=0,Gd=0,P=0,ex=0;for(let i=0;i<n;i++){const e=episodio(m,s=>elegir(pi,s,r),r);G+=e.G;Gd+=e.Gd;P+=e.pasos;if(e.final==='premio')ex++;}
+    return {G:G/n,Gd:Gd/n,pasos:P/n,exito:ex/n};}
+
+  /* ---------- Bandido multibrazo (cap. 01) ---------- */
+  const BANDIDO=[0.25,0.40,0.55,0.50,0.30];   // máquinas A-E: probabilidad de pagar 1 ficha
+  function bandido(probs,r){probs=probs||BANDIDO;let mejor=0;probs.forEach((p,i)=>{if(p>probs[mejor])mejor=i;});
+    return {k:probs.length,probs,mejor,tirar:a=>r()<probs[a]?1:0};}
+  /* Agente de bandido. metodo: 'egreedy' (ε, promedio de la muestra), 'optimista' (codicioso con Q inicial q0 y
+     paso constante alfa) o 'ucb' (cota superior de confianza con c). */
+  function agenteBandido(k,o={}){const met=o.metodo||'egreedy',q0=o.q0??0,r=o.r||rnd(42);
+    const Q=new Float64Array(k).fill(met==='optimista'?q0:0),N=new Float64Array(k);let t=0;
+    function arg(f){let mx=-Infinity,L=[];for(let a=0;a<k;a++){const v=f(a);if(v>mx+1e-12){mx=v;L=[a];}else if(Math.abs(v-mx)<=1e-12)L.push(a);}return L[entero(r,L.length)];}
+    /* epsilon, alfa y c se pueden cambiar en vivo (ag.epsilon = 0.2). exploro: si la última elección fue al azar. */
+    return {Q,N,metodo:met,epsilon:o.epsilon??0.1,alfa:o.alfa??0.1,c:o.c??2,exploro:false,
+      elegir(){t++;this.exploro=false;
+        if(met==='ucb'){for(let a=0;a<k;a++)if(N[a]===0)return a;const c=this.c;return arg(a=>Q[a]+c*Math.sqrt(Math.log(t)/N[a]));}
+        if(met==='egreedy'&&r()<this.epsilon){this.exploro=true;return entero(r,k);}
+        return arg(a=>Q[a]);},
+      aprender(a,R){N[a]++;Q[a]+=(met==='optimista'?this.alfa:1/N[a])*(R-Q[a]);}};}
+
+  /* ---------- CartPole (Barto, Sutton y Anderson, 1983; constantes de Gymnasium CartPole-v1) ---------- */
+  function cartpole(r){const g=9.8,mc=1.0,mp=0.1,mt=mc+mp,l=0.5,pml=mp*l,F=10,tau=0.02,thMax=12*2*Math.PI/360,xMax=2.4;
+    const e={x:0,v:0,th:0,w:0,t:0,fin:false,
+      reiniciar(){this.x=(r()-.5)*.1;this.v=(r()-.5)*.1;this.th=(r()-.5)*.1;this.w=(r()-.5)*.1;this.t=0;this.fin=false;return this.obs();},
+      obs(){return [this.x,this.v,this.th,this.w];},
+      /* a: 0 empuja a la izquierda, 1 a la derecha. Recompensa 1 por paso; termina si |θ|>12° o |x|>2,4; trunca a 500. */
+      paso(a){const f=a===1?F:-F,ct=Math.cos(this.th),st=Math.sin(this.th);
+        const tmp=(f+pml*this.w*this.w*st)/mt,ta=(g*st-ct*tmp)/(l*(4/3-mp*ct*ct/mt)),xa=tmp-pml*ta*ct/mt;
+        this.x+=tau*this.v;this.v+=tau*xa;this.th+=tau*this.w;this.w+=tau*ta;this.t++;
+        const termina=Math.abs(this.x)>xMax||Math.abs(this.th)>thMax,trunca=this.t>=500;this.fin=termina||trunca;
+        return {obs:this.obs(),r:1,termina,trunca};}};
+    e.reiniciar();return e;}
+
+  /* ---------- Dibujo ---------- */
+  function color(raiz,n){return getComputedStyle(raiz).getPropertyValue(n).trim();}
+  function rgb(c){if(!c)return [128,128,128];if(c[0]==='#'){if(c.length===4)c='#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3];return [1,3,5].map(i=>parseInt(c.substr(i,2),16));}
+    const m=c.match(/[\d.]+/g);return m?m.slice(0,3).map(Number):[128,128,128];}
+  function mezcla(a,b,t){const A=rgb(a),B=rgb(b);return 'rgb('+A.map((x,i)=>Math.round(x+(B[i]-x)*t)).join(',')+')';}
+  /* Prepara un canvas con devicePixelRatio. Alto = ancho * data-prop (o o.prop). Devuelve {c,w,h}. */
+  function lienzo(cv,prop){const w=Math.max(120,cv.clientWidth||cv.parentNode.clientWidth||300),p=prop??parseFloat(cv.dataset.prop||'0.6'),h=Math.round(w*p),k=window.devicePixelRatio||1;
+    cv.style.height=h+'px';cv.width=Math.round(w*k);cv.height=Math.round(h*k);const c=cv.getContext('2d');c.setTransform(k,0,0,k,0,0);return {c,w,h};}
+  function flecha(c,x,y,a,L,col,ancho){const dx=DC[a],dy=DF[a];c.strokeStyle=col;c.fillStyle=col;c.lineWidth=ancho||2;
+    const x0=x-dx*L*.45,y0=y-dy*L*.45,x1=x+dx*L*.45,y1=y+dy*L*.45;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1-dx*L*.18,y1-dy*L*.18);c.stroke();
+    const px=-dy,py=dx;c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-dx*L*.3+px*L*.2,y1-dy*L*.3+py*L*.2);c.lineTo(x1-dx*L*.3-px*L*.2,y1-dy*L*.3-py*L*.2);c.closePath();c.fill();}
+  /* Dibuja la cuadrícula. o: {raiz, V (mapa de calor), rango (|V| que satura el color), pi (flechas: probabilidades),
+     numeros (escribe V), ruta (lista de estados), agente (estado), resaltar (estado), Q (cuatro triángulos por casilla),
+     visitas (Float64Array: opacidad de exploración), prop}. Devuelve {lado, x0, y0, casilla(px,py) -> s o -1}. */
+  function dibujar(cv,m,o={}){const raiz=o.raiz||cv,C=n=>color(raiz,n),prop=o.prop??(m.filas/m.cols);
+    const {c,w,h}=lienzo(cv,prop),lado=Math.min((w-2)/m.cols,(h-2)/m.filas),x0=(w-lado*m.cols)/2,y0=(h-lado*m.filas)/2;
+    const card=C('--card'),azul=C('--c-red'),rojo=C('--warm'),ink=C('--ink'),muted=C('--muted'),good=C('--good'),line=C('--line');
+    c.clearRect(0,0,w,h);
+    let rango=o.rango;if(!rango&&(o.V||o.Q)){rango=1e-9;const src=o.V||o.Q;for(let i=0;i<src.length;i++)rango=Math.max(rango,Math.abs(src[i]));}
+    const tinte=v=>v>=0?mezcla(card,azul,Math.min(1,v/rango)*.85):mezcla(card,rojo,Math.min(1,-v/rango)*.85);
+    const fuente=Math.max(9,Math.min(14,lado*.24));
+    for(let s=0;s<m.nS;s++){const x=x0+m.col(s)*lado,y=y0+m.fila(s)*lado,t=m.tipo[s],cx=x+lado/2,cy=y+lado/2;
+      c.fillStyle=card;
+      if(t==='#'){c.fillStyle=mezcla(card,muted,.55);c.fillRect(x,y,lado,lado);
+        c.strokeStyle=mezcla(card,muted,.8);c.lineWidth=1;c.beginPath();for(let k=1;k<4;k++){c.moveTo(x+3,y+lado*k/4);c.lineTo(x+lado-3,y+lado*k/4);}c.stroke();continue;}
+      if(t==='P'){c.fillStyle=mezcla(card,good,.28);c.fillRect(x,y,lado,lado);}
+      else if(t==='T'||t==='C'){c.fillStyle=mezcla(card,rojo,.28);c.fillRect(x,y,lado,lado);}
+      else if(o.Q){const q=k=>o.Q[s*4+k];const P=[[cx,cy],[x,y],[x+lado,y],[x+lado,y+lado],[x,y+lado]];
+        const tri=[[1,2],[2,3],[3,4],[4,1]];for(let a=0;a<4;a++){c.fillStyle=tinte(q(a));c.beginPath();c.moveTo(cx,cy);c.lineTo(...P[tri[a][0]]);c.lineTo(...P[tri[a][1]]);c.closePath();c.fill();}
+        c.strokeStyle=line;c.lineWidth=.6;c.beginPath();c.moveTo(x,y);c.lineTo(x+lado,y+lado);c.moveTo(x+lado,y);c.lineTo(x,y+lado);c.stroke();}
+      else if(o.V){c.fillStyle=tinte(o.V[s]);c.fillRect(x,y,lado,lado);}
+      else c.fillRect(x,y,lado,lado);
+      if(o.visitas&&!m.esTerminal(s)){const vmax=Math.max(1,...o.visitas);c.fillStyle=C('--c-apl');c.globalAlpha=.45*Math.sqrt(o.visitas[s]/vmax);c.fillRect(x,y,lado,lado);c.globalAlpha=1;}
+      c.textAlign='center';c.textBaseline='middle';
+      if(t==='P'||t==='T'||t==='C'){c.fillStyle=t==='P'?good:rojo;c.font='700 '+Math.round(fuente*1.05)+'px '+C('--f-display');
+        const val=t==='P'?m.op.premio:t==='T'?m.op.trampa:m.op.acantilado;
+        c.fillText(t==='P'?'Premio':t==='T'?'Trampa':'',cx,cy-(lado>44?fuente*.55:0));if(lado>44||t==='C'){c.font='600 '+Math.round(fuente*.95)+'px '+C('--f-mono');c.fillText((val>0?'+':'')+nf(val,Number.isInteger(val)?0:1),cx,t==='C'?cy:cy+fuente*.65);}
+        continue;}
+      if(o.pi&&!o.Q){const ps=[0,1,2,3].map(a=>o.pi[s*4+a]),mx=Math.max(...ps);
+        for(let a=0;a<4;a++)if(ps[a]>0.01){const L=lado*(o.numeros?.42:.6)*(0.45+0.55*ps[a]/mx);flecha(c,cx,cy-(o.numeros?lado*.14:0),a,L,ink,ps[a]>=mx-1e-9?2.2:1.2);}}
+      if(o.numeros&&o.V){c.fillStyle=ink;c.font='600 '+Math.round(fuente*.95)+'px '+C('--f-mono');c.fillText(nf(o.V[s],1),cx,o.pi?y+lado*.78:cy);}
+      if(t==='S'&&!o.V&&!o.Q){c.fillStyle=muted;c.font='700 '+Math.round(fuente*.85)+'px '+C('--f-display');c.fillText('Inicio',cx,y+lado*.82);}
+    }
+    c.strokeStyle=line;c.lineWidth=1;for(let i=0;i<=m.cols;i++){c.beginPath();c.moveTo(x0+i*lado,y0);c.lineTo(x0+i*lado,y0+m.filas*lado);c.stroke();}
+    for(let j=0;j<=m.filas;j++){c.beginPath();c.moveTo(x0,y0+j*lado);c.lineTo(x0+m.cols*lado,y0+j*lado);c.stroke();}
+    const ini=m.inicio,xi=x0+m.col(ini)*lado,yi=y0+m.fila(ini)*lado;c.strokeStyle=C('--accent');c.setLineDash([4,3]);c.lineWidth=2;c.strokeRect(xi+2,yi+2,lado-4,lado-4);c.setLineDash([]);
+    if(o.resaltar!==undefined&&o.resaltar>=0){const xr=x0+m.col(o.resaltar)*lado,yr=y0+m.fila(o.resaltar)*lado;c.strokeStyle=C('--c-tra');c.lineWidth=3;c.strokeRect(xr+1.5,yr+1.5,lado-3,lado-3);}
+    if(o.ruta&&o.ruta.length>1){c.strokeStyle=C('--c-fis');c.lineWidth=Math.max(2,lado*.07);c.lineJoin='round';c.globalAlpha=.85;c.beginPath();
+      o.ruta.forEach((s,i)=>{const px=x0+(m.col(s)+.5)*lado,py=y0+(m.fila(s)+.5)*lado;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();c.globalAlpha=1;}
+    if(o.agente!==undefined&&o.agente>=0){const s=o.agente,px=x0+(m.col(s)+.5)*lado,py=y0+(m.fila(s)+.5)*lado,R=lado*.26;
+      c.fillStyle=C('--d-casa');c.strokeStyle=card;c.lineWidth=2;c.beginPath();c.arc(px,py,R,0,7);c.fill();c.stroke();
+      c.fillStyle=card;c.beginPath();c.arc(px-R*.38,py-R*.15,R*.16,0,7);c.arc(px+R*.38,py-R*.15,R*.16,0,7);c.fill();}
+    return {lado,x0,y0,casilla(px,py){const cc=Math.floor((px-x0)/lado),ff=Math.floor((py-y0)/lado);return (cc<0||ff<0||cc>=m.cols||ff>=m.filas)?-1:ff*m.cols+cc;}};
+  }
+  /* Curvas. series: [{y:[...], color:'--c-tra', nombre, punteada, tenue, ancho}]. o: {raiz, media (ventana de la
+     media móvil; la serie cruda se dibuja tenue), ymin, ymax, xmax, ejeX, ejeY, lineas:[{y, color, nombre}], prop}. */
+  function media(y,k){const out=new Array(y.length);let s=0;for(let i=0;i<y.length;i++){s+=y[i];if(i>=k)s-=y[i-k];out[i]=s/Math.min(i+1,k);}return out;}
+  function curva(cv,series,o={}){const raiz=o.raiz||cv,C=n=>color(raiz,n),{c,w,h}=lienzo(cv,o.prop);
+    const iz=46,de=10,ar=10,ab=26,W=w-iz-de,H=h-ar-ab;
+    let n=o.xmax||1,lo=o.ymin,hi=o.ymax;series.forEach(S=>{n=Math.max(n,S.y.length);});
+    if(lo===undefined||hi===undefined){let a=Infinity,b=-Infinity;series.forEach(S=>S.y.forEach(v=>{if(isFinite(v)){a=Math.min(a,v);b=Math.max(b,v);}}));(o.lineas||[]).forEach(L=>{a=Math.min(a,L.y);b=Math.max(b,L.y);});
+      if(!isFinite(a)){a=0;b=1;}if(a===b){a-=1;b+=1;}const pad=(b-a)*.06;if(lo===undefined)lo=a-pad;if(hi===undefined)hi=b+pad;}
+    const X=i=>iz+(n>1?i/(n-1):0)*W,Y=v=>ar+H-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo)*H;
+    c.clearRect(0,0,w,h);c.fillStyle=C('--card');c.fillRect(0,0,w,h);
+    c.strokeStyle=C('--grid');c.lineWidth=1;c.fillStyle=C('--muted');c.font='10px '+C('--f-mono');c.textAlign='right';c.textBaseline='middle';
+    for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);c.beginPath();c.moveTo(iz,y);c.lineTo(iz+W,y);c.stroke();c.fillText(nf(v,o.decimales??(Math.abs(hi-lo)<0.5?2:Math.abs(hi-lo)<5?1:0)),iz-4,y);}
+    c.textAlign='center';c.textBaseline='top';for(let k=0;k<=4;k++){const i=Math.round((n-1)*k/4);if(k&&i===Math.round((n-1)*(k-1)/4))continue;const ul=n>1&&i===n-1;c.textAlign=ul?'right':'center';c.fillText(nf(i+(o.desde1?1:0)),ul?X(i)+de-1:X(i),ar+H+5);}
+    if(o.ejeX){c.textAlign='right';c.fillText(o.ejeX,iz+W,ar+H+15);}
+    if(o.ejeY){c.save();c.translate(10,ar+H/2);c.rotate(-Math.PI/2);c.textAlign='center';c.fillText(o.ejeY,0,0);c.restore();}
+    (o.lineas||[]).forEach(L=>{c.strokeStyle=C(L.color||'--muted');c.setLineDash([5,4]);c.lineWidth=1.4;c.beginPath();c.moveTo(iz,Y(L.y));c.lineTo(iz+W,Y(L.y));c.stroke();c.setLineDash([]);
+      if(L.nombre){c.fillStyle=C(L.color||'--muted');c.textAlign='right';c.textBaseline='bottom';c.fillText(L.nombre,iz+W-4,Y(L.y)-2);}});
+    const traza=(y,col,anch,alfa,punt)=>{if(!y.length)return;c.strokeStyle=col;c.lineWidth=anch;c.globalAlpha=alfa;c.setLineDash(punt?[5,4]:[]);c.beginPath();
+      y.forEach((v,i)=>{i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v));});c.stroke();c.globalAlpha=1;c.setLineDash([]);};
+    series.forEach(S=>{const col=C(S.color||'--accent');if(o.media&&S.y.length>1){if(o.crudo!==false&&!S.sinCrudo)traza(S.y,col,1,.22,false);traza(media(S.y,o.media),col,S.ancho||2.2,1,S.punteada);}else traza(S.y,col,S.ancho||2,S.tenue?.35:1,S.punteada);});
+    c.strokeStyle=C('--line');c.strokeRect(iz+.5,ar+.5,W,H);
+    return {X,Y};
+  }
+  /* Redibuja al cambiar el tema o el ancho. */
+  function tema(raiz,fn){let t;const re=()=>{clearTimeout(t);t=setTimeout(fn,60);};
+    if(window.ResizeObserver)new ResizeObserver(re).observe(raiz);
+    new MutationObserver(re).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
+    if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',re);}
+  const quieto=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /* Entrenar por tramos sin congelar la página: trabajo() hace una unidad (un episodio, un paso) y devuelve false
+     cuando ya no hay más; cada cuadro trabaja o.ms milisegundos (24 por defecto) y llama a o.cuadro(). */
+  function bucle(trabajo,o={}){const ms=o.ms??24;let vivo=false,id=0;
+    function cuadro(){if(!vivo)return;const t0=performance.now();let sigue=true;
+      do{sigue=trabajo()!==false;}while(sigue&&performance.now()-t0<ms&&!o.unoPorCuadro);
+      if(o.cuadro)o.cuadro();if(!sigue){vivo=false;if(o.fin)o.fin();return;}
+      id=o.pausa?setTimeout(cuadro,o.pausa):requestAnimationFrame(cuadro);}
+    return {iniciar(){if(vivo)return;vivo=true;cuadro();},parar(){vivo=false;cancelAnimationFrame(id);clearTimeout(id);},get corriendo(){return vivo;}};}
+
+  return {rnd,gauss,entero,barajar,nf,pct,ACC,FLECHA,MAPAS,DEF,cuadricula,
+    politicaAlAzar,politicaDe,accionDe,elegir,codiciosa,egreedy,qDeV,barridoEval,barridoValor,evaluar,iterarValor,iterarPolitica,
+    episodio,retornoMedio,BANDIDO,bandido,agenteBandido,cartpole,
+    color,rgb,mezcla,lienzo,flecha,dibujar,media,curva,tema,quieto,bucle};
+})();
+  const M=MundoRL,$=s=>document.querySelector(s),raiz=document.querySelector('[id="06-lab-3"]'),nf=M.nf;
+  const m=M.cuadricula('almacen');
+  const opt=M.iterarValor(m),ref=M.retornoMedio(m,opt.pi,M.rnd(7),4000);
+  let Q,eps,rets,exitos,ult,r,ver='pol',lazo=null;
+  const META=3000,e_=()=>parseFloat($('#c6l3-e').value),a_=()=>parseFloat($('#c6l3-a').value);
+  function reiniciar(){parar();Q=new Float64Array(m.nS*4);eps=0;rets=[];exitos=[];ult=null;r=M.rnd(42);dibujar();}
+  /* ε-codiciosa sobre Q, con empates al azar. */
+  function elegir(s){if(r()<e_())return M.entero(r,4);let mx=-Infinity,L=[];for(let a=0;a<4;a++){const v=Q[s*4+a];if(v>mx+1e-12){mx=v;L=[a];}else if(Math.abs(v-mx)<=1e-12)L.push(a);}return L[M.entero(r,L.length)];}
+  /* SARSA: Q(S,A) ← Q(S,A) + α·[R + γ·Q(S′,A′) − Q(S,A)], con A′ elegida por la misma política ε-codiciosa. */
+  function episodio(){
+    let s=m.inicio,a=elegir(s),G=0,ruta=[s],fin=false,t=0;const al=a_(),g=m.gamma;
+    while(!fin&&t<m.maxPasos){const x=m.paso(s,a,r);G+=x.r;ruta.push(x.s2);
+      if(x.fin){Q[s*4+a]+=al*(x.r-Q[s*4+a]);fin=true;break;}
+      const a2=elegir(x.s2);Q[s*4+a]+=al*(x.r+g*Q[x.s2*4+a2]-Q[s*4+a]);s=x.s2;a=a2;t++;}
+    eps++;rets.push(G);const ok=fin&&m.tipo[ruta[ruta.length-1]]==='P';exitos.push(ok?1:0);ult={ruta,G,ok,pasos:ruta.length-1};
+  }
+  function dibujar(){
+    const pi=M.codiciosa(m,Q),V=new Float64Array(m.nS);for(const s of m.libres){let mx=-Infinity;for(let a=0;a<4;a++)mx=Math.max(mx,Q[s*4+a]);V[s]=mx;}
+    const o={raiz,rango:Math.max(1,m.op.premio),ruta:ult?ult.ruta:null};
+    if(ver==='q')Object.assign(o,{Q});else Object.assign(o,{V,pi:eps?pi:null,numeros:true});
+    M.dibujar($('#c6l3-c'),m,o);
+    M.curva($('#c6l3-g'),[{y:rets.length?rets:[0],color:'--d-casa'}],{raiz,media:50,ejeX:'episodios',lineas:[{y:ref.G,color:'--good',nombre:'política óptima: '+nf(ref.G,1)}]});
+    $('#c6l3-tit').textContent='Lo aprendido tras '+nf(eps)+(eps===1?' episodio':' episodios');
+    if(!eps){$('#c6l3-out').innerHTML='<span class="big">0 episodios · Q = 0</span><span>Q = 0 en todas partes: al principio el robot camina al azar. Cada paso corrige Q(S, A) con la recompensa y con Q de la acción que de verdad va a tomar después.</span>';return;}
+    let igual=0;for(const s of m.libres)if(M.accionDe(pi,s)===M.accionDe(opt.pi,s))igual++;
+    const k=Math.min(100,rets.length),medio=rets.slice(-k).reduce((x,y)=>x+y,0)/k,ex=exitos.slice(-k).reduce((x,y)=>x+y,0)/k;
+    $('#c6l3-out').innerHTML='<span class="big">'+nf(eps)+' episodios · retorno medio '+nf(medio,2)+' · llega '+M.pct(ex,0)+'</span><span>Último: '+ult.pasos+' pasos, '+(ult.ok?'llegó al premio':'no llegó al premio')+', retorno '+nf(ult.G,1)+'. En los últimos '+k+' episodios, retorno medio '+nf(medio,2)+' y llegada al premio en '+M.pct(ex,0)+' (la política óptima, sin explorar, logra '+nf(ref.G,2)+' y '+M.pct(ref.exito,0)+'). La flecha codiciosa coincide con la óptima en '+igual+' de '+m.libres.length+' casillas.</span>';
+  }
+  function parar(){if(lazo){lazo.parar();lazo=null;}$('#c6l3-go').textContent='Entrenar';}
+  /* Hasta 3.000 episodios por tramos; con prefers-reduced-motion, de una vez. */
+  function correr(){if(lazo){parar();return;}
+    if(M.quieto()){while(eps<META)episodio();dibujar();return;}
+    $('#c6l3-go').textContent='Pausa';
+    lazo=M.bucle(()=>{episodio();return eps<META;},{cuadro:dibujar,fin:()=>{lazo=null;parar();}});lazo.iniciar();}
+  $('#c6l3-uno').addEventListener('click',()=>{parar();episodio();dibujar();});
+  $('#c6l3-cien').addEventListener('click',()=>{parar();for(let i=0;i<100;i++)episodio();dibujar();});
+  $('#c6l3-go').addEventListener('click',correr);
+  $('#c6l3-cero').addEventListener('click',reiniciar);
+  $('#c6l3-ver').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    $('#c6l3-ver').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));ver=b.dataset.v;dibujar();});
+  [['e',2],['a',2]].forEach(([id,d])=>{const el=$('#c6l3-'+id),o=$('#c6l3-'+id+'-o');const u=()=>{o.textContent=nf(parseFloat(el.value),d);};el.addEventListener('input',u);u();});
+  M.tema(raiz,dibujar);
+  reiniciar();
+})();
+</script>
+</body>
+</html>
